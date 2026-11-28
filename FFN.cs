@@ -40,14 +40,14 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 27.11.26
+        /// last edit: 28.11.26
         /// 27.11.26: Excel ueber DbaseFrame ( ExcelInterop ) statt NPOIwrap: ReadExcelData, MatrixToRows,
         ///           RowsToMatrix; Feld 'dataFileName' ersetzt 'myData'; CheckDataLayout: die Daten haben zu passen
         ///           ( Spaltenzahl, Reihenfolge der Kopfzeile, mindestens ein Muster )
         ///           Befunde H1 und H3 behoben: Train_LocalData setzt netLayers[ 0 ] ( H1 ), jede Epoche trainiert
         ///           alle Muster ( H3 ); der multiplizierte Bias ( H2 ) bleibt ( Vorgabe des Nutzers, eigenes Thema )
         /// </summary>
-        public Version version = new("1.0.21");
+        public Version version = new("1.0.22");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -518,8 +518,9 @@ namespace MatrixFFN
             dNetOutput = new DataNet( reader );
             dNetInput = new DataNet( reader );
             epochsNumber = reader.ReadInt64( );
-            errorMedian = reader.ReadInt64( );
-            errorSum = reader.ReadInt64( );
+            // 28.11.26: written as double, so read as double ( was ReadInt64: bit pattern as a huge number )
+            errorMedian = reader.ReadDouble( );
+            errorSum = reader.ReadDouble( );
             tempInt = reader.ReadInt32( );
             weights = new Matrix[ tempInt ];
             for ( int pos = 0; pos < weights.Length; pos++ )

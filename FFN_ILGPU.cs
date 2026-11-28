@@ -37,14 +37,14 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 12.09.2024
-        /// last edit: 27.11.26
+        /// last edit: 28.11.26
         /// 27.11.26: Excel über DbaseFrame ( FFN.ReadExcelData ) statt NPOIwrap, 'dataFileName' statt 'myData',
         ///           LoadDataFromExcel liefert den Erfolg ( vorher void, las das Blatt zweimal ) und prueft die Daten
         ///           wie FFN ( FFN.CheckDataLayout ); Datenpruefung in Fit, Fit_LocalData, DataNetInit war umgekehrt
         ///           ( != statt == ): passende Daten wurden abgewiesen ( H4 ); Predict addiert biasT[ pos + 1 ] ( H5, vorher
         ///           biasT[ pos ]: Absturz bei verschieden großen Schichten ); H1 und H3 wie in FFN, H2 bleibt
         /// </summary> 
-        public Version version = new("1.0.10");
+        public Version version = new("1.0.11");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -472,8 +472,9 @@ namespace MatrixFFN
             dNetOutput = new DataNetILGPU( reader );
             dNetInput = new DataNetILGPU( reader );
             epochsNumber = reader.ReadInt64( );
-            errorMedian = reader.ReadInt64( );
-            errorSum = reader.ReadInt64( );
+            // 28.11.26: written as double, so read as double ( was ReadInt64: bit pattern as a huge number )
+            errorMedian = reader.ReadDouble( );
+            errorSum = reader.ReadDouble( );
             tempInt = reader.ReadInt32( );
             weights = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < weights.Length; pos++ )
