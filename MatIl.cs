@@ -34,6 +34,9 @@ namespace Matrix2DimILGPU
     /// </summary>
     public class MatIl
     {
+        // Version der Klasse ( Vorgabe vom 28.11.26: Start 0.1, nur die letzte Stelle hochzählen )
+        System.Version version = new System.Version( "0.1" );
+
         /// <summary>
         /// 2 Versionen: CPU und GPU
         /// </summary>
