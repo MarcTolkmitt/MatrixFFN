@@ -78,6 +78,7 @@ namespace MatrixFFN.Tools
         /// 28.11.26: Größengrenzen in der Klassenbeschreibung ( gemessen auf SERVER25 )
         /// 28.11.26: Multiply-Kernel summiert lokal und weist zu ( wie 'Matrix' )
         /// 28.11.26: D9 ein gemeinsamer Kontext und Beschleuniger für alle Instanzen, Speicher je Matrix, IDisposable
+        /// 28.11.26: kein accelerator.Synchronize( ) mehr nach jedem Kernel; gewartet wird beim Kopieren zur CPU ( CopyToCPU, GetAsArray2D )
         /// </summary>
         public Version version = new("1.0.9");
 
@@ -510,7 +511,6 @@ namespace MatrixFFN.Tools
         {
             // the 'Action' runs the kernel with the given parameters ( index, ... ) on the GPU
             actionAddScalar_instance( dataIl.Extent.ToIntIndex(), dataIl, value );
-            accelerator.Synchronize();
 
         }   // end: AddScalar
 
@@ -550,7 +550,6 @@ namespace MatrixFFN.Tools
                 matrix.dataIl,
                 value,
                 temp.dataIl );
-            accelerator.Synchronize();
 
             temp.data = temp.dataIl.GetAsArray2D();
 
@@ -604,7 +603,6 @@ namespace MatrixFFN.Tools
                 source.dataIl,
                 value,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: AddScalar_Target
 
@@ -628,7 +626,6 @@ namespace MatrixFFN.Tools
                 dataIl.Extent.ToIntIndex(),
                 dataIl,
                 m.dataIl );
-            accelerator.Synchronize();
 
         }   // end: AddMatrix
 
@@ -673,7 +670,6 @@ namespace MatrixFFN.Tools
                 m1.dataIl,
                 m2.dataIl,
                 temp.dataIl );
-            accelerator.Synchronize();
 
             temp.data = temp.dataIl.GetAsArray2D();
 
@@ -736,7 +732,6 @@ namespace MatrixFFN.Tools
                 m1.dataIl,
                 m2.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: AddMatrix_target
 
@@ -755,7 +750,6 @@ namespace MatrixFFN.Tools
         public void SubtractScalar( double value )
         {
             actionAddScalar_instance( dataIl.Extent.ToIntIndex(), dataIl, -value );
-            accelerator.Synchronize();
 
         }   // end: SubtractScalar
 
@@ -780,7 +774,6 @@ namespace MatrixFFN.Tools
                 matrix.dataIl,
                 -value,
                 temp.dataIl );
-            accelerator.Synchronize();
 
             temp.data = temp.dataIl.GetAsArray2D();
 
@@ -815,7 +808,6 @@ namespace MatrixFFN.Tools
                 source.dataIl,
                 -value,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: SubtractScalar_Target
 
@@ -839,7 +831,6 @@ namespace MatrixFFN.Tools
                 dataIl.Extent.ToIntIndex(),
                 dataIl,
                 m.dataIl );
-            accelerator.Synchronize();
 
         }   // end: SubtractMatrix
 
@@ -884,7 +875,6 @@ namespace MatrixFFN.Tools
                 m1.dataIl,
                 m2.dataIl,
                 temp.dataIl );
-            accelerator.Synchronize();
 
             temp.data = temp.dataIl.GetAsArray2D();
 
@@ -945,7 +935,6 @@ namespace MatrixFFN.Tools
                 m1.dataIl,
                 m2.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: SubtractMatrix
 
@@ -985,7 +974,6 @@ namespace MatrixFFN.Tools
                 m.dataIl.Extent.ToIntIndex(),
                 m.dataIl,
                 temp.dataIl );
-            accelerator.Synchronize();
 
             return ( temp );
 
@@ -1014,7 +1002,6 @@ namespace MatrixFFN.Tools
                 source.dataIl.Extent.ToIntIndex(),
                 source.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: Transpose
 
@@ -1035,7 +1022,6 @@ namespace MatrixFFN.Tools
                 dataIl.Extent.ToIntIndex(),
                 dataIl,
                 value );
-            accelerator.Synchronize();
 
         }   // end: MultiplyScalar
 
@@ -1074,7 +1060,6 @@ namespace MatrixFFN.Tools
                 source.dataIl,
                 value,
                 target.dataIl );
-            accelerator.Synchronize();
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1128,7 +1113,6 @@ namespace MatrixFFN.Tools
                 source.dataIl,
                 value,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: MultiplyScalar
 
@@ -1153,7 +1137,6 @@ namespace MatrixFFN.Tools
                 dataIl.Extent.ToIntIndex(),
                 dataIl,
                 m.dataIl );
-            accelerator.Synchronize();
 
         }   // end: MultiplySameSize
 
@@ -1199,7 +1182,6 @@ namespace MatrixFFN.Tools
                 m1.dataIl,
                 m2.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1261,7 +1243,6 @@ namespace MatrixFFN.Tools
                 m1.dataIl,
                 m2.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: MultiplySameSize
 
@@ -1295,7 +1276,6 @@ namespace MatrixFFN.Tools
                 m2.dataIl,
                 m1.sizeX,
                 target.dataIl );
-            accelerator.Synchronize();
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1370,7 +1350,6 @@ namespace MatrixFFN.Tools
                 m2.dataIl,
                 m1.sizeX,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: Multiply
 
@@ -1391,7 +1370,6 @@ namespace MatrixFFN.Tools
             actionToSigmoid_instance(
                 dataIl.Extent.ToIntIndex(),
                 dataIl );
-            accelerator.Synchronize();
 
         }   // end: ToSigmoid
 
@@ -1429,7 +1407,6 @@ namespace MatrixFFN.Tools
                 source.dataIl.Extent.ToIntIndex(),
                 source.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1478,7 +1455,6 @@ namespace MatrixFFN.Tools
                 source.dataIl.Extent.ToIntIndex(),
                 source.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: ToSigmoid
 
@@ -1502,7 +1478,6 @@ namespace MatrixFFN.Tools
                 dataIl.Extent.ToIntIndex(),
                 dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1546,7 +1521,6 @@ namespace MatrixFFN.Tools
                 sigMatrix.dataIl.Extent.ToIntIndex(),
                 sigMatrix.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1579,7 +1553,6 @@ namespace MatrixFFN.Tools
                 sigMatrix.dataIl.Extent.ToIntIndex(),
                 sigMatrix.dataIl,
                 target.dataIl );
-            accelerator.Synchronize();
 
         }   // end: DeriveSigmoid
 
