@@ -79,6 +79,8 @@ namespace MatrixFFN.Tools
         /// 28.11.26: Multiply-Kernel summiert lokal und weist zu ( wie 'Matrix' )
         /// 28.11.26: D9 ein gemeinsamer Kontext und Beschleuniger für alle Instanzen, Speicher je Matrix, IDisposable
         /// 28.11.26: kein accelerator.Synchronize( ) mehr nach jedem Kernel; gewartet wird beim Kopieren zur CPU ( CopyToCPU, GetAsArray2D )
+        /// 28.11.26: Nullmatrix per MemSetToZero auf der GPU statt Hochladen; AddScalar/SubtractScalar ( static ) holen mit SynchronizeCPU in die vorhandene Tabelle;
+        ///           Texte 'source' statt 'internal' ( statische Funktionen ), Hinweis 'Ergebnis bleibt auf der GPU'
         /// </summary>
         public Version version = new("1.0.9");
 
@@ -435,7 +437,11 @@ namespace MatrixFFN.Tools
                 }
             // creation of the data object on the GPU
             AllocateGpu( );
-            dataIl.CopyFromCPU( data );
+            if ( val == 0 )
+                // 28.11.26: the zero matrix is set on the GPU itself, no upload ( 'data' is already 0 )
+                dataIl.AsContiguous( ).MemSetToZero( );
+            else
+                dataIl.CopyFromCPU( data );
 
         }   // end: MatrixILGPU ( constructor )
 
@@ -505,6 +511,7 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: add the 'value' to each element
         /// of the internal 'MatrixILGPU'.
+        /// <para>Update 28.11.26: the result stays on the GPU; call 'SynchronizeCPU( )' before reading 'data'.</para>
         /// </summary>
         /// <param name="value">value to add</param>
         public void AddScalar( double value )
@@ -536,7 +543,7 @@ namespace MatrixFFN.Tools
         /// the parameters.
         /// </para>
         /// in terms of content: Add the 'value' to each element
-        /// of the internal 'MatrixILGPU'.
+        /// of the source 'MatrixILGPU'.
         /// </summary>
         /// <param name="matrix">source</param>
         /// <param name="value">value to add</param>
@@ -551,7 +558,7 @@ namespace MatrixFFN.Tools
                 value,
                 temp.dataIl );
 
-            temp.data = temp.dataIl.GetAsArray2D();
+            temp.SynchronizeCPU( );
 
             return ( temp );
 
@@ -583,8 +590,9 @@ namespace MatrixFFN.Tools
         /// the parameters.
         /// </para>
         /// in terms of content: Add the 'value' to each element
-        /// of the internal 'MatrixILGPU' and delivers the result
+        /// of the source 'MatrixILGPU' and delivers the result
         /// to the target 'MatrixILGPU' ( best speed ).
+        /// <para>Update 28.11.26: the result stays on the GPU; call 'SynchronizeCPU( )' before reading 'data'.</para>
         /// </summary>
         /// <param name="source">source</param>
         /// <param name="value">value to add</param>
@@ -745,6 +753,7 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: subtracts the 'value' from each element
         /// of the internal 'MatrixILGPU'.
+        /// <para>Update 28.11.26: the result stays on the GPU; call 'SynchronizeCPU( )' before reading 'data'.</para>
         /// </summary>
         /// <param name="value">value to subtract</param>
         public void SubtractScalar( double value )
@@ -775,7 +784,7 @@ namespace MatrixFFN.Tools
                 -value,
                 temp.dataIl );
 
-            temp.data = temp.dataIl.GetAsArray2D();
+            temp.SynchronizeCPU( );
 
             return ( temp );
 
@@ -788,8 +797,9 @@ namespace MatrixFFN.Tools
         /// the parameters.
         /// </para>
         /// in terms of content: Subtracts the 'value' from each element
-        /// of the internal 'MatrixILGPU' and 
+        /// of the source 'MatrixILGPU' and 
         /// delivers the target ( best speed ).
+        /// <para>Update 28.11.26: the result stays on the GPU; call 'SynchronizeCPU( )' before reading 'data'.</para>
         /// </summary>
         /// <param name="source">source 'MatrixILGPU'</param>
         /// <param name="value">value to subtract</param>
@@ -1122,7 +1132,7 @@ namespace MatrixFFN.Tools
         /// Special with 'static': you use the given instances from
         /// the parameters.
         /// </para>
-        /// in terms of content: multiplies the input 'Matrix' to the internal if 
+        /// in terms of content: multiplies the input 'MatrixILGPU' to the internal if 
         /// they have the same size.
         /// </summary>
         /// <param name="m">input 'MatrixILGPU'</param>

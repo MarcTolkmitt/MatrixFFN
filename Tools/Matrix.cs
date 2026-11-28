@@ -45,6 +45,7 @@ namespace MatrixFFN.Tools
         /// created on: 07.07.2023
         /// last edit: 28.11.26
         /// 28.11.26: Größengrenzen in der Klassenbeschreibung ( gemessen auf SERVER25 )
+        /// 28.11.26: AddScalar/SubtractScalar ( static ) liefern eine neue Matrix statt die Quelle zu verändern
         /// </summary>
         public Version version = new("1.1.10");
 
@@ -206,14 +207,15 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Add the 'value' to each element
-        /// of the internal 'Matrix'.
+        /// of the source 'Matrix'.
         /// </summary>
         /// <param name="matrix">source</param>
         /// <param name="value">value to add</param>
         /// <returns>result 'Matrix'</returns>
         public static Matrix AddScalar(Matrix matrix, double value)
         {
-            Matrix temp = (Matrix)matrix;
+            // 28.11.26: new matrix ( before '(Matrix)matrix' was the same object: the source was changed )
+            Matrix temp = new( matrix.sizeX, matrix.sizeY, 0.0 );
             for (int posX = 0; posX < temp.sizeX; posX++)
             {
                 for (int posY = 0; posY < temp.sizeY; posY++)
@@ -231,7 +233,7 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Add the 'value' to each element
-        /// of the internal 'Matrix' and delivers the result
+        /// of the source 'Matrix' and delivers the result
         /// to the target 'Matrix' ( best speed ).
         /// </summary>
         /// <param name="source">source</param>
@@ -358,7 +360,8 @@ namespace MatrixFFN.Tools
         /// <returns>result 'Matrix'</returns>
         public static Matrix SubtractScalar(Matrix matrix, double value)
         {
-            Matrix temp = (Matrix)matrix;
+            // 28.11.26: new matrix ( before '(Matrix)matrix' was the same object: the source was changed )
+            Matrix temp = new( matrix.sizeX, matrix.sizeY, 0.0 );
             for (int posX = 0; posX < temp.sizeX; posX++)
             {
                 for (int posY = 0; posY < temp.sizeY; posY++)
@@ -376,7 +379,7 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Subtracts the 'value' from each element
-        /// of the internal 'Matrix' and 
+        /// of the source 'Matrix' and 
         /// delivers the target ( best speed ).
         /// </summary>
         /// <param name="source">source 'Matrix'</param>
