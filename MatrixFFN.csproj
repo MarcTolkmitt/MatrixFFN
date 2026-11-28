@@ -15,7 +15,7 @@ The project is a demo application as well ( parable test data, training, FFN win
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Authors>Marc Tolkmitt</Authors>
     <Company>Marc Tolkmitt privat -&gt; Apache Licence 2.0</Company>
     <PackageProjectUrl>https://github.com/MarcTolkmitt/MatrixFFN</PackageProjectUrl>
@@ -38,7 +38,7 @@ The project is a demo application as well ( parable test data, training, FFN win
 
   <ItemGroup>
     <!-- Excel über DbaseFrame statt NPOIwrap ( 27.11.26 ), von nuget.org -->
-    <PackageReference Include="DbaseFrame" Version="1.0.6" />
+    <PackageReference Include="DbaseFrame" Version="1.0.9" />
     <PackageReference Include="ILGPU" Version="1.5.3" />
     <PackageReference Include="ILGPU.Algorithms" Version="1.5.3" />
   </ItemGroup>
