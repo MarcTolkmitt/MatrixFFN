@@ -113,13 +113,12 @@ namespace MatrixFFN.Tools
                         $"in all {batchSize} patterns. The normalization needs at least two different values per " +
                         "feature ( its resolution is the smallest distance of two values ): remove this feature " +
                         "or use data in which it changes.", nameof( dataArray ) );
-                // smallest distance of two different values = smallest gap between neighbours of the sorted
-                // different values ( 28.11.26: before all pairs were compared, O( n^2 ): 10000 patterns 5.3 s,
-                // now 2 ms with bit-identical results )
-                double[] tempWerte = ( from feld in dataArray select feld[ feature ] ).Distinct( ).OrderBy( wert => wert ).ToArray( );
-                double tempAbstand = double.MaxValue;
-                for ( int pos = 1; pos < tempWerte.Length; pos++ )
-                    tempAbstand = Math.Min( tempAbstand, tempWerte[ pos ] - tempWerte[ pos - 1 ] );
+                // resolution: smallest distance of two different values over all pairs ( the author's form, kept
+                // on purpose 28.11.26; rarely used, so its runtime does not matter )
+                double tempAbstand = (from feld1 in dataArray
+                                      from feld2 in dataArray
+                                      where Math.Abs(feld1[feature] - feld2[feature] ) > 0.0
+                                      select Math.Abs(feld1[feature] - feld2[feature]) ).Min();
                                         
                 double tempSchritte = (tempMax - tempMin) / tempAbstand;
                 
