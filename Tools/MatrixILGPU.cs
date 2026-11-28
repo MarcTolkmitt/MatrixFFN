@@ -50,15 +50,32 @@ namespace MatrixFFN.Tools
     /// <para>- operation on the internal 'MatrixILGPU'</para>
     /// <para>- static Matrix function: operation on returned 'MatrixILGPU'</para>
     /// <para>- static void function: operation on targeted 'MatrixILGPU' ( best speed ) </para>
+    /// <para><b>Size limits</b> ( measured 28.11.26 on SERVER25: Intel Arc B570 10 GB over OpenCL, ILGPU 1.5.3 ):</para>
+    /// <para>- sizeY at most 65535: every kernel is started over the matrix ( Index2D ), and the second grid dimension
+    /// of the device is limited ( Device.MaxGridSize.Y = 65535; ( 1, 65536 ) throws ArgumentOutOfRangeException
+    /// "Invalid grid dimensions" ). sizeX may be up to 2,147,483,591 ( ( 1000000, 1 ) works ): put the long side into X.</para>
+    /// <para>- one matrix at most the device memory ( Arc: 35000 x 35000 = 9.8 GB worked, 36500 x 36500 = 10.7 GB failed
+    /// with CLException ). Fast only inside the dedicated memory: up to 7.2 GB about 800 GB/s, at 9.8 GB Windows moved
+    /// 4.4 GB into shared system memory ( 224 GB/s ). Plan all matrices of a net together below ~70 % of the device memory.</para>
+    /// <para>- every instance also keeps its data on the CPU ( 'data', 8 bytes per element ): the same amount of RAM.</para>
+    /// <para>- speed ( measured with one shared context, roadmap D9; today every result matrix adds its own context,
+    /// see below ): Multiply 1024 x 1024 31 ms ( CPU 'Matrix' 3.1 s ), 2048 x 2048 0.17 s ( CPU 30 s ), 4096 x 4096 1.1 s,
+    /// each including the copy to the CPU. For small matrices the many single calls dominate: net { 2, 40, 20, 10, 1 }
+    /// 36 ms per epoch against 0.3 ms with 'FFN' on the CPU.</para>
+    /// <para>- count: every instance currently creates its own context, accelerator and kernels ( ~50 ms; on the Intel
+    /// Arc after a few hundred instances ~4 s each ) - roadmap D9 ( one shared context ) removes this limit.</para>
+    /// <para>- other devices: the limits follow the device ( 'Device.MemorySize', 'Device.MaxGridSize' ),
+    /// e.g. RTX 5060 Ti with 16 GB.</para>
     /// </summary>
     public class MatrixILGPU
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 27.11.26
+        /// last edit: 28.11.26
         /// 27.11.26: Kontext mit EnableAlgorithms ( ILGPU 1.5.3 braucht es für ExpF in den Kernels )
+        /// 28.11.26: Größengrenzen in der Klassenbeschreibung ( gemessen auf SERVER25 )
         /// </summary>
-        public Version version = new("1.0.8");
+        public Version version = new("1.0.9");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )

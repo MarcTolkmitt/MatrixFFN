@@ -31,14 +31,22 @@ namespace MatrixFFN.Tools
     /// <para>- operation on the internal 'Matrix'</para>
     /// <para>- static Matrix function: operation on returned 'Matrix'</para>
     /// <para>- static void function: operation on targeted 'Matrix' ( best speed ) </para>
+    /// <para><b>Size limits</b> ( measured 28.11.26 on SERVER25: Ryzen 5 5600G, 32 GB RAM, .NET 10, 64 bit ):</para>
+    /// <para>- each side ( sizeX, sizeY ) at most 2,147,483,591 ( Array.MaxLength ); the total may exceed 2^31 elements
+    /// ( 46341 x 46341 = 17.2 GB worked ).</para>
+    /// <para>- memory: 8 bytes per element; all matrices used together must fit into the free RAM ( 50000 x 50000 = 20 GB
+    /// failed with OutOfMemoryException ). Multiply needs m1, m2 and the result at the same time.</para>
+    /// <para>- time: Multiply is O( n^3 ) on one CPU core: 512 x 512 0.37 s, 1024 x 1024 3.1 s, 2048 x 2048 30 s;
+    /// for large matrices use 'MatrixILGPU'.</para>
     /// </summary>
     public class Matrix
     {
         /// <summary>
         /// created on: 07.07.2023
-        /// last edit: 05.10.24
+        /// last edit: 28.11.26
+        /// 28.11.26: Größengrenzen in der Klassenbeschreibung ( gemessen auf SERVER25 )
         /// </summary>
-        public Version version = new("1.1.9");
+        public Version version = new("1.1.10");
 
         /// <summary>
         /// data of the matrix
