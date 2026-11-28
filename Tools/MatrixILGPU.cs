@@ -1528,15 +1528,17 @@ namespace MatrixFFN.Tools
             )
         {
             // relational side's length must be given
-            
+            // 28.11.26: sum locally and assign, like 'Matrix.Multiply' ( before: '+=' onto the target,
+            // which was never cleared, so the old content stayed in the result )
+            double sum = 0;
             for ( int zeiger = 0; zeiger < kante; zeiger++ )
             {
-                target[ index.X, index.Y ] +=
+                sum +=
                     m1[ zeiger, index.Y ]
                     * m2[ index.X, zeiger ];
 
-
             }
+            target[ index.X, index.Y ] = sum;
 
         }   // end: Multiply_static_Kernel
 
