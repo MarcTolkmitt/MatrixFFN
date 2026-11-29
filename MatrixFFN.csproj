@@ -15,7 +15,7 @@ The project is a demo application as well ( parable test data, training, FFN win
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Authors>Marc Tolkmitt</Authors>
     <Company>Marc Tolkmitt privat -&gt; Apache Licence 2.0</Company>
     <PackageProjectUrl>https://github.com/MarcTolkmitt/MatrixFFN</PackageProjectUrl>

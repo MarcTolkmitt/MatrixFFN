@@ -73,7 +73,7 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 28.11.26
+        /// last edit: 29.11.26
         /// 27.11.26: Kontext mit EnableAlgorithms ( ILGPU 1.5.3 braucht es für ExpF in den Kernels )
         /// 28.11.26: Größengrenzen in der Klassenbeschreibung ( gemessen auf SERVER25 )
         /// 28.11.26: Multiply-Kernel summiert lokal und weist zu ( wie 'Matrix' )
@@ -81,8 +81,9 @@ namespace MatrixFFN.Tools
         /// 28.11.26: kein accelerator.Synchronize( ) mehr nach jedem Kernel; gewartet wird beim Kopieren zur CPU ( CopyToCPU, GetAsArray2D )
         /// 28.11.26: Nullmatrix per MemSetToZero auf der GPU statt Hochladen; AddScalar/SubtractScalar ( static ) holen mit SynchronizeCPU in die vorhandene Tabelle;
         ///           Texte 'source' statt 'internal' ( statische Funktionen ), Hinweis 'Ergebnis bleibt auf der GPU'
+        /// 29.11.26: Kernel AddMatrix_instance eindimensional ( Index1D, AsContiguous ): schmale Matrizen schneller, sizeY ueber 65535
         /// </summary>
-        public Version version = new("1.0.9");
+        public Version version = new("1.0.10");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -134,9 +135,9 @@ namespace MatrixFFN.Tools
             ArrayView2D<double, Stride2D.DenseX>
             > actionAddScalar_static = null!;
         static Action<
-            Index2D,
-            ArrayView2D<double, Stride2D.DenseX>,
-            ArrayView2D<double, Stride2D.DenseX>
+            Index1D,
+            ArrayView1D<double, Stride1D.Dense>,
+            ArrayView1D<double, Stride1D.Dense>
             > actionAddMatrix_instance = null!;
         static Action<
             Index2D,
@@ -254,9 +255,9 @@ namespace MatrixFFN.Tools
                         ArrayView2D<double, Stride2D.DenseX>
                         >( AddScalar_static_Kernel );
                     actionAddMatrix_instance = acc.LoadAutoGroupedStreamKernel<
-                        Index2D,
-                        ArrayView2D<double, Stride2D.DenseX>,
-                        ArrayView2D<double, Stride2D.DenseX>
+                        Index1D,
+                        ArrayView1D<double, Stride1D.Dense>,
+                        ArrayView1D<double, Stride1D.Dense>
                         >( AddMatrix_instance_Kernel );
                     actionAddMatrix_static = acc.LoadAutoGroupedStreamKernel<
                         Index2D,
@@ -631,25 +632,25 @@ namespace MatrixFFN.Tools
                     "( ( sizeX != m.sizeX ) || ( sizeY != m.sizeY ) )" );
 
             actionAddMatrix_instance(
-                dataIl.Extent.ToIntIndex(),
-                dataIl,
-                m.dataIl );
+                dataIl.AsContiguous().Extent.ToIntIndex(),
+                dataIl.AsContiguous(),
+                m.dataIl.AsContiguous() );
 
         }   // end: AddMatrix
 
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">position in the connected memory of the 'MatrixILGPU'</param>
         /// <param name="intern">the internal ones 'dataIL'</param>
         /// <param name="source">source 'dataIL'</param>
         public static void AddMatrix_instance_Kernel(
-            Index2D index,
-            ArrayView2D<double, Stride2D.DenseX> intern,
-            ArrayView2D<double, Stride2D.DenseX> source
+            Index1D index,
+            ArrayView1D<double, Stride1D.Dense> intern,
+            ArrayView1D<double, Stride1D.Dense> source
             )
         {
-            intern[ index.X, index.Y ] += source[ index.X, index.Y ];
+            intern[ index ] += source[ index ];
 
         }   // end: AddMatrix_instance_Kernel
 
