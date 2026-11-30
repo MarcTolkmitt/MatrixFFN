@@ -45,10 +45,26 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 27.11.26
+        /// last edit: 30.11.26
         /// 27.11.26: Dateiname der Daten aus 'network.dataFileName' ( DbaseFrame statt NPOIwrap )
+        /// 30.11.26: 'train' zeichnet über den Dispatcher ( ForwardUiPredictNow, vorher Programmende )
+        /// 30.11.26: Knoepfe freigeben: 'EnableUiTrainPred' beim Datensatz und nach 'train' ( wurde nie gerufen ),
+        ///           'predict' und 'automatic' erst mit trainiertem Netz, gesperrt waehrend 'train'
+        /// 30.11.26: 'automatic training' trainiert das Netz im Task ( vorher 'AutomaticLoop', nie gestartet ), nur 'stop'
+        ///           beendet ihn; besser ist nur ein kleinerer Fehler ( NaN nie ), Fehler stehen in der Statusleiste
+        /// 30.11.26: 'stop' raeumt auf: der angebrochene Versuch zaehlt nicht, zurueck zum besten Netz ( epochBest, epochNow )
+        /// 30.11.26: anderes Netz: der Datensatz ist neu zu waehlen ( sonst blieb 'train' nach dem Laden gesperrt )
+        /// 30.11.26: leere Textfelder behalten den alten Wert ( M4, vorher Programmende )
+        /// 30.11.26: der Zwischenstand der Statusleiste wird gezeichnet ( UpdateLayout misst nur )
+        /// 30.11.26: der Balken folgt bei 'train' dem Epochenzaehler
+        /// 30.11.26: die Statusleiste steht unter dem ScrollViewer, das Fenster passt auf den Bildschirm
+        /// 30.11.26: Fehler im Trainings-Thread stehen in der Statusleiste ( vorher Programmende ), gesperrt waehrend 'train'
+        /// 30.11.26: Wechsel des Datensatzes per Haken sperrt 'train' nicht mehr
+        /// 30.11.26: 'train' mit 0 Epochen startet nicht ( vorher Programmende )
+        /// 30.11.26: nach dem Laden gleicher Topologie sind 'predict' und 'automatic' frei
+        /// 30.11.26: Parabel hebt die Auswahl 'Load' auf
         /// </summary>
-        public Version version = new("1.0.18");
+        public Version version = new("1.1.14");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -95,7 +111,7 @@ namespace MatrixFFN
         /// <summary>
         /// Flag for the automatic training ( stop is 0, pause is 1, auto is 2 ). 
         /// </summary>
-        bool isAutomatic = false;
+        volatile bool isAutomatic = false;
         /// <summary>
         /// the working directory
         /// </summary>
@@ -104,6 +120,15 @@ namespace MatrixFFN
         /// timer for the automatic loop
         /// </summary>
         Task? autoLoopTask;
+        /// <summary>
+        /// automatic training: epoch of the best network ( saved in the network's file ),
+        /// 0 = nothing saved yet
+        /// </summary>
+        long epochBest = 0;
+        /// <summary>
+        /// automatic training: epoch at the end of the last finished try
+        /// </summary>
+        long epochNow = 0;
         /// <summary>
         /// storage from UI for threads: epochs count
         /// </summary>
@@ -289,9 +314,11 @@ namespace MatrixFFN
             _textBoxInputEpochs.IsEnabled = true;
             _buttonTrain.IsEnabled = true;
             if ( network.epochsNumber > 0 )
+            {   // both need a trained network
                 _buttonAutomatikTraining.IsEnabled = true;
+                _buttonPredict.IsEnabled = true;
+            }
             //_buttonAutomatikTrainingStop.IsEnabled = true;
-            _buttonPredict.IsEnabled = true;
 
         }   // end: EnableUiTrainPred
 
@@ -407,40 +434,48 @@ namespace MatrixFFN
             }
                 );
             Dispatcher.Invoke( forward, DispatcherPriority.Normal );
+            // 'UpdateLayout' only measures: the picture is drawn when the UI thread gets idle, here at once
+            Dispatcher.Invoke( ( ) => { }, DispatcherPriority.Loaded );
 
         }   // end: ForwardUiSetStatusWorking
 
-        // --------------------------------     AutomaticLoop
+        /// <summary>
+        /// The UI during the automatic training: only 'stop' is free.
+        /// </summary>
+        /// <param name="running">automatic training is running?</param>
+        void SetUiAutomatic( bool running )
+        {
+            SetUiRunning( running );
+            _buttonAutomatikTrainingStop.IsEnabled = running;
+            _statusProgress.IsIndeterminate = running;
+
+        }   // end: SetUiAutomatic
 
         /// <summary>
-        /// Thread able function for the automatic training. The thread 
-        /// is nice in .Net-ways -
-        /// finishing every action in its window. Being hold on priority settings.
+        /// The UI during a training: nobody else may change the network while
+        /// the thread is working with it.
         /// </summary>
-        public void AutomaticLoop( )
+        /// <param name="running">a training is running?</param>
+        void SetUiRunning( bool running )
         {
-            while ( isAutomatic )
+            if ( running )
             {
-                // training in intervals ( save/reload for the better approximation )
-                double errorNow = network.listErrorAmount.Last();
-                int datasetChoice = GetStatusDatasetCheck();
-                
-                // intern example's dataset is always there from here on
-                if ( datasetChoice == 1 )
-                    network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
-                // loading the old network is not destroying the local data
-                if ( datasetChoice == 2 )
-                    network.Fit_LocalData( textBoxInputEpochs );
-                if ( errorNow <= network.listErrorAmount.Last() )
-                    network.LoadData( network.fileName );
-                else
-                    network.SaveData( network.fileName );
-                ForwardUiShowText( network.fitText );
-                ForwardUiPredictNow();
-
+                DisableUiTrainPred();
+                DisableUiDataset();
             }
+            else
+            {
+                EnableUiDataset();
+                EnableUiTrainPred();
+            }
+            _buttonInit.IsEnabled = !running;
+            _textBoxNetLayers.IsEnabled = !running;
+            _buttonLoad.IsEnabled = !running;
+            _buttonLoadOf.IsEnabled = !running;
+            _buttonSave.IsEnabled = !running;
+            _buttonSaveAs.IsEnabled = !running;
 
-        }   // end: AutomaticLoop
+        }   // end: SetUiRunning
 
         //  ------------------------------- UI forward
 
@@ -490,6 +525,7 @@ namespace MatrixFFN
             }
             else
             {
+                isAutomatic = false;
                 canvasTopicWindow_NetLayers.isNowToEnd = true;
                 canvasTopicWindow_NetLayers.Close();
                 canvasChartWindow_Values.isNowToEnd = true;
@@ -521,6 +557,8 @@ namespace MatrixFFN
                 _initCheck.IsChecked = true;
 
             }
+            if ( GetStatusDatasetCheck() > 0 )
+                EnableUiTrainPred();
             ForwardUiStatusCheckDone( "done loading using standard filename." );
 
         }   // end: _ButtonLoad_Click
@@ -562,6 +600,8 @@ namespace MatrixFFN
                 MessageBox.Show( "No load was done.",
                     "File error", MessageBoxButton.OK, MessageBoxImage.Error );
 
+            if ( GetStatusDatasetCheck() > 0 )
+                EnableUiTrainPred();
             ForwardUiStatusCheckDone( "done loading with chosen filename." );
 
         }   // end: _ButtonLoadOf_Click
@@ -674,6 +714,7 @@ namespace MatrixFFN
             }
 
             // dataset created, show it now
+            _datasetCheckLoad.IsChecked = false;
             _datasetCheckParable.IsChecked = true;
             canvasChartWindow_Values.titleText = "Parable [ -10, 10 ]";
             canvasChartWindow_Values.DataAdd( xValues, yValues );
@@ -859,7 +900,8 @@ namespace MatrixFFN
                     predictArray );
 
             }
-            ForwardUiStatusCheckDone( "Predict done." );
+            if ( !isAutomatic )
+                ForwardUiStatusCheckDone( "Predict done." );
 
         }   // end: _ButtonPredict_Click
 
@@ -916,18 +958,68 @@ namespace MatrixFFN
         private void _ButtonAutomaticTraining_Click( object sender, RoutedEventArgs e )
         {
             // training in intervals ( start/resume for the 'automaticLoopThread' )
-            if ( !isAutomatic )
+            if ( !isAutomatic && ( textBoxInputEpochs > 0 ) )
             {
                 isAutomatic = true;
-                autoLoopTask = new Task ( 
+                epochBest = 0;
+                epochNow = network.epochsNumber;
+                SetUiAutomatic( true );
+                autoLoopTask = Task.Run( 
                     () =>
                     {
                         ForwardUiStatusCheckStart( 
                             $"automatic 'Train' over {textBoxInputEpochs} epochs: start..." );
+                        int tries = 0;
+                        int betterTries = 0;
+                        bool isClean = true;        // the last try came to its end
+                        double errorBest = 0;       // error of the network in the file
                         while ( isAutomatic )
-                            AutomaticLoop();
-                        ForwardUiStatusCheckDone(
-                            $"automatic 'Train' over {textBoxInputEpochs} epochs: done" );
+                        {   // only the stop button ends the automatic training
+                            try
+                            {
+                                if ( epochBest == 0 )
+                                {   // after a save the network will train
+                                    network.SaveData( network.fileName );
+                                    errorBest = network.listErrorAmount.Last();
+                                    epochBest = network.epochsNumber;
+                                }
+                                else if ( !isClean )
+                                    network.LoadData( network.fileName );
+                                isClean = false;
+                                int datasetChoice = GetStatusDatasetCheck();
+                                // the local network is trained: intern dataset or the loaded one
+                                if ( datasetChoice == 1 )
+                                    network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
+                                if ( datasetChoice == 2 )
+                                    network.Fit_LocalData( textBoxInputEpochs );
+                                // stop was pressed: the user did not see this try, it does not count
+                                if ( !isAutomatic )
+                                    break;
+                                tries++;
+                                epochNow = network.epochsNumber;
+                                // only a smaller error is better ( NaN never is )
+                                if ( network.listErrorAmount.Last() < errorBest )
+                                {
+                                    network.SaveData( network.fileName );
+                                    errorBest = network.listErrorAmount.Last();
+                                    epochBest = network.epochsNumber;
+                                    betterTries++;
+                                }
+                                else
+                                    network.LoadData( network.fileName );
+                                isClean = true;
+                                ForwardUiShowText( network.fitText );
+                                ForwardUiPredictNow();
+                                ForwardUiStatusText( $"automatic 'Train': best network epoch {epochBest}, current epoch {epochNow}, " +
+                                    $"{betterTries} of {tries} tries better, error {errorBest:G5}" );
+                            }
+                            catch ( Exception ex )
+                            {   // e.g. the network's file is locked: show it and try again
+                                ForwardUiStatusText( $"automatic 'Train': {ex.Message}" );
+                                Thread.Sleep( 500 );
+                            }
+
+                        }   // end: only the stop button ends the automatic training
 
                     } );
 
@@ -943,10 +1035,42 @@ namespace MatrixFFN
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        private void _ButtonAutomaticTrainingStop_Click( object sender, RoutedEventArgs e )
+        private async void _ButtonAutomaticTrainingStop_Click( object sender, RoutedEventArgs e )
         {
+            if ( autoLoopTask == null )
+                return;
             isAutomatic = false;
             //autoLoopTimer.Stop();
+            _buttonAutomatikTrainingStop.IsEnabled = false;
+            ForwardUiStatusText( "automatic 'Train': stopping, the running try does not count..." );
+            await autoLoopTask;
+            // clean up: back to the best network, the one the user has seen
+            bool isLoaded = ( epochBest == 0 );       // never saved: nothing was trained
+            string endText = "stopped";
+            for ( int count = 0; ( count < 10 ) && !isLoaded; count++ )
+            {
+                try
+                {
+                    network.LoadData( network.fileName );
+                    isLoaded = true;
+                    epochNow = network.epochsNumber;
+                    endText = $"stopped, best network epoch {epochBest}, error {network.errorMedian:G5}";
+                }
+                catch ( Exception ex )
+                {   // e.g. the network's file is locked: try again
+                    endText = $"the best network could not be loaded: {ex.Message}";
+                    ForwardUiStatusText( $"automatic 'Train': {endText}" );
+                    await Task.Delay( 500 );
+                }
+
+            }
+            SetUiAutomatic( false );
+            if ( isLoaded )
+            {
+                ForwardUiShowText( network.fitText );
+                _ButtonPredict_Click( sender, e );
+            }
+            ForwardUiStatusCheckDone( $"automatic 'Train': {endText}" );
 
         }   // end: _ButtonAutomaticTrainingStop_Click
 
@@ -975,22 +1099,45 @@ namespace MatrixFFN
                     || ( _datasetCheckParable.IsChecked == true ) );
             networkOK &= ( _topicCheck.IsChecked == true );
             networkOK &= ( _initCheck.IsChecked == true );
+            networkOK &= ( textBoxInputEpochs > 0 );
             // status has to be OK
             int datasetChoice = GetStatusDatasetCheck();
+            if ( networkOK )
+                SetUiRunning( true );
+            // the progress bar follows the epochs counter of the network
+            long epochsStart = network.epochsNumber;
+            long epochsWanted = textBoxInputEpochs;
+            DispatcherTimer progressTimer = new( ) { Interval = TimeSpan.FromMilliseconds( 100 ) };
+            progressTimer.Tick += ( s, a ) =>
+                _statusProgress.Value = 100.0 * ( network.epochsNumber - epochsStart ) / epochsWanted;
+            if ( networkOK && ( epochsWanted > 0 ) )
+                progressTimer.Start( );
             Thread workIt = new Thread( ( ) =>
             {
                 if ( networkOK )
                 {
                     ForwardUiStatusCheckStart( $"Train for {textBoxInputEpochs} epochs: start..." );
                     string fitText = "";
-                    if ( datasetChoice == 1 )
-                        fitText = network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
-                    if ( datasetChoice == 2 )
-                        fitText = network.Fit_LocalData( textBoxInputEpochs );
-                    network.SaveData( network.fileName );
-                    ForwardUiShowText( fitText );
-                    _ButtonPredict_Click( sender, e );
-                    ForwardUiStatusCheckDone( $"Train for {textBoxInputEpochs} epochs: done" );
+                    string endText = "done";
+                    try
+                    {
+                        if ( datasetChoice == 1 )
+                            fitText = network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
+                        if ( datasetChoice == 2 )
+                            fitText = network.Fit_LocalData( textBoxInputEpochs );
+                        network.SaveData( network.fileName );
+                        ForwardUiShowText( fitText );
+                        ForwardUiPredictNow();
+                    }
+                    catch ( Exception ex )
+                    {   // e.g. no data or the data does not fit
+                        endText = ex.Message;
+                    }
+                    if ( Dispatcher.HasShutdownStarted )
+                        return;     // the program was closed meanwhile
+                    Dispatcher.Invoke( progressTimer.Stop );
+                    Dispatcher.Invoke( () => SetUiRunning( false ) );
+                    ForwardUiStatusCheckDone( $"Train for {textBoxInputEpochs} epochs: {endText}" );
 
                 }
 
@@ -1035,8 +1182,10 @@ namespace MatrixFFN
         {
             if ( !_initCheck.IsChecked == true )
                 return;
-            int showIn = int.Parse( _textBoxShowIn.Text );
-            int showOut = int.Parse( _textBoxShowOut.Text );
+            // an empty box keeps the old value
+            if ( !int.TryParse( _textBoxShowIn.Text, out int showIn )
+                    || !int.TryParse( _textBoxShowOut.Text, out int showOut ) )
+                return;
             if ( showIn < 0 )
                 showIn = 0;
             if ( showIn >= xValues.Length )
@@ -1079,8 +1228,10 @@ namespace MatrixFFN
         {
             if ( !_initCheck.IsChecked == true )
                 return;
-            int showIn = int.Parse( _textBoxShowIn.Text );
-            int showOut = int.Parse( _textBoxShowOut.Text );
+            // an empty box keeps the old value
+            if ( !int.TryParse( _textBoxShowIn.Text, out int showIn )
+                    || !int.TryParse( _textBoxShowOut.Text, out int showOut ) )
+                return;
             if ( showIn < 0 )
                 showIn = 0;
             if ( showIn >= xValues.Length )
@@ -1119,7 +1270,9 @@ namespace MatrixFFN
         /// <param name="e"></param>
         private void _TextBoxInputEpochs_TextChanged( object sender, TextChangedEventArgs e )
         {
-            textBoxInputEpochs = int.Parse( _textBoxInputEpochs.Text );
+            // an empty box keeps the old value
+            if ( int.TryParse( _textBoxInputEpochs.Text, out int epochs ) )
+                textBoxInputEpochs = epochs;
 
         }   // end: _TextBoxInputEpochs_TextChanged
 
@@ -1132,6 +1285,10 @@ namespace MatrixFFN
         /// <param name="e"></param>
         private void Window_Loaded( object sender, RoutedEventArgs e )
         {
+            // the window has to fit onto the screen ( the status bar is at its lower border )
+            Height = Math.Min( Height, SystemParameters.WorkArea.Height );
+            Top = SystemParameters.WorkArea.Top;
+            Left = Math.Max( 0, Math.Min( Left, SystemParameters.WorkArea.Width - Width ) );
             initCheck = ( _initCheck.IsChecked == true );
             datasetCheckParable = ( _datasetCheckParable.IsChecked == true );
             datasetCheckLoad = ( _datasetCheckLoad.IsChecked == true );
@@ -1149,6 +1306,9 @@ namespace MatrixFFN
         private void _InitCheck_Unchecked( object sender, RoutedEventArgs e )
         {
             initCheck = false;
+            // another network: the dataset has to be chosen again
+            _datasetCheckParable.IsChecked = false;
+            _datasetCheckLoad.IsChecked = false;
             DisableUiDataset();
             DisableUiTrainPred();
 
@@ -1174,6 +1334,7 @@ namespace MatrixFFN
         private void _DatasetCheckParable_Checked( object sender, RoutedEventArgs e )
         {
             datasetCheckParable = true;
+            EnableUiTrainPred();
 
         }   // end: _DatasetCheckParable_Checked
 
@@ -1185,6 +1346,8 @@ namespace MatrixFFN
         private void _DatasetCheckParable_Unchecked( object sender, RoutedEventArgs e )
         {
             datasetCheckParable = false;
+            if ( GetStatusDatasetCheck() == 0 )
+                DisableUiTrainPred();
 
         }   // end: _DatasetCheckParable_Unchecked
 
@@ -1196,6 +1359,7 @@ namespace MatrixFFN
         private void _DatasetCheckLoad_Checked( object sender, RoutedEventArgs e )
         {
             datasetCheckLoad = true;
+            EnableUiTrainPred();
 
         }   // end: _DatasetCheckLoad_Checked
 
@@ -1207,6 +1371,8 @@ namespace MatrixFFN
         private void _DatasetCheckLoad_Unchecked( object sender, RoutedEventArgs e )
         {
             datasetCheckLoad = false;
+            if ( GetStatusDatasetCheck() == 0 )
+                DisableUiTrainPred();
 
         }   // end: _DatasetCheckLoad_Unchecked
 

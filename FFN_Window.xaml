@@ -8,6 +8,36 @@
         Title="FFN_Window" Height="1020" Width="840" Left="1040" Top="0" 
         Closing="_Window_Closing" FontFamily="Bahnschrift" FontSize="14" Loaded="Window_Loaded">
 
+    <DockPanel>
+        <StatusBar x:Name="_statusBar" DockPanel.Dock="Bottom">
+            <StatusBar.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="100" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </ItemsPanelTemplate>
+            </StatusBar.ItemsPanel>
+            <StatusBarItem>
+                <CheckBox x:Name="_statusCheck" Background="Red" 
+                    Margin="10,0,10,0" />
+            </StatusBarItem>
+            <Separator Grid.Column="1" />
+            <StatusBarItem Grid.Column="2">
+                <Label x:Name="_statusText" Content="program start" />
+            </StatusBarItem>
+            <Separator Grid.Column="3" />
+            <StatusBarItem Grid.Column="4" >
+                <ProgressBar x:Name="_statusProgress" Value="50" 
+                    Width="90" Height="16" />
+            </StatusBarItem>
+        </StatusBar>
+
     <ScrollViewer x:Name="viewScroll" VerticalScrollBarVisibility="Visible" 
         HorizontalScrollBarVisibility="Auto" DockPanel.Dock="Top" Margin="10">
 
@@ -111,36 +141,6 @@
                 Margin="11,698,0,0" TextWrapping="Wrap" 
                 Text="TextBlock//nat the start..." VerticalAlignment="Top" 
                 Height="200" Width="356" FontSize="12"/>
-            <DockPanel Margin="0,930,0,40">
-                <StatusBar x:Name="_statusBar" Width="800" DockPanel.Dock ="Bottom">
-                    <StatusBar.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="40" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="100" />
-                                </Grid.ColumnDefinitions>
-                            </Grid>
-                        </ItemsPanelTemplate>
-                    </StatusBar.ItemsPanel>
-                    <StatusBarItem>
-                        <CheckBox x:Name="_statusCheck" Background="Red" 
-                            Margin="10,0,10,0" />
-                    </StatusBarItem>
-                    <Separator Grid.Column="1" />
-                    <StatusBarItem Grid.Column="2">
-                        <Label x:Name="_statusText" Content="program start" Width="790" />
-                    </StatusBarItem>
-                    <Separator Grid.Column="3" />
-                    <StatusBarItem Grid.Column="4" >
-                        <ProgressBar x:Name="_statusProgress" Value="50" 
-                            Width="90" Height="16" />
-                    </StatusBarItem>
-                </StatusBar>
-            </DockPanel>
             <CheckBox x:Name="_datasetCheckLoad" Content="" HorizontalAlignment="Left" 
                 IsEnabled="False"
                 Margin="10,388,0,0" VerticalAlignment="Top" Click="_DatasetCheckLoad_Click" Checked="_DatasetCheckLoad_Checked" Unchecked="_DatasetCheckLoad_Unchecked"/>
@@ -196,6 +196,7 @@
 
         </Grid>
     </ScrollViewer>
+    </DockPanel>
     <!-- Client area containing the content of the window -->
 
 

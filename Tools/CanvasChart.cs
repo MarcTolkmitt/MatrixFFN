@@ -62,9 +62,10 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// <para>created on: 08.07.2023</para>
-        /// <para>last edit: 04.10.24</para>
+        /// <para>last edit: 30.11.26</para>
+        /// <para>30.11.26: 'GetLastElements' zeigt den letzten Wert ( vorher um eins verschoben )</para>
         /// </summary>
-        public new Version version = new("1.0.17");
+        public new Version version = new("1.1.0");
         Canvas drawArea;    
         double xSize;
         double ySize;
@@ -367,7 +368,7 @@ namespace MatrixFFN.Tools
                 double[] result = new double[ showNoOfData ];
                 for ( int pos = 0; pos < showNoOfData; pos++ )
                     result[ pos ] = 
-                        inArray[ ( inArray.Length - showNoOfData - 1) + pos ];
+                        inArray[ ( inArray.Length - showNoOfData ) + pos ];
                 return( result );
 
             }
