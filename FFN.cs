@@ -24,6 +24,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Documents;
 
 namespace MatrixFFN
 {
@@ -40,14 +41,14 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 28.11.26
+        /// last edit: 30.11.26
         /// 27.11.26: Excel ueber DbaseFrame ( ExcelInterop ) statt NPOIwrap: ReadExcelData, MatrixToRows,
         ///           RowsToMatrix; Feld 'dataFileName' ersetzt 'myData'; CheckDataLayout: die Daten haben zu passen
         ///           ( Spaltenzahl, Reihenfolge der Kopfzeile, mindestens ein Muster )
         ///           Befunde H1 und H3 behoben: Train_LocalData setzt netLayers[ 0 ] ( H1 ), jede Epoche trainiert
         ///           alle Muster ( H3 ); der multiplizierte Bias ( H2 ) bleibt ( Vorgabe des Nutzers, eigenes Thema )
         /// </summary>
-        public Version version = new("1.0.22");
+        public Version version = new("1.1.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -304,7 +305,7 @@ namespace MatrixFFN
                 biasT[pos] = new Matrix(
                     1, layersTopic[pos], -1, 1);
                 learnRateT[pos] = new Matrix(1, layersTopic[pos], 0.1);
-                learnRateTprev[pos] = new Matrix(1, layersTopic[pos], 0.1);
+                learnRateTprev[pos] = new Matrix(1, layersTopic[pos], 1);
                 netLayers[pos] = new Matrix(layersTopic[pos], 1, 0.0);
                 netLayersT[pos] = Matrix.Transpose(netLayers[pos]);
                 //gradientT[pos] = new Matrix(1, layersTopic[pos], 0);
@@ -1091,14 +1092,34 @@ namespace MatrixFFN
                         "( 'any' ( inputArray.Length != layersTopic[ 0 ] )" +
                         "\r\n|| 'any' ( outputArray.Length != layersTopic[ layersNo -1 ] ) )" );
 
-            learnRateT[ 0] = dNetInput.DataNetInit( dataInputArray );
-            learnRateT[(layersNo - 1)] = dNetOutput.DataNetInit( dataOutputArray );
-
-            // learning values field is written for the speed
-            for (int pos = 0; pos < (learnRateT.Length - 1); pos++)
+            // the global learn values first ( same as in the constructor )
+            for (int pos = 0; pos < layersNo; pos++)
             {
-                learnRateTprev[pos + 1] =
-                    Matrix.Multiply(weightsLearnrates[pos], learnRateT[pos]);
+                learnRateT[pos] = new Matrix(1, layersTopic[pos], 0.1);
+
+            }
+            // dataInputArray
+            learnRateT[ 0].MultiplySameSize(  dNetInput.DataNetInit( dataInputArray ) );
+            for (  int index = 1;  index < learnRateT.Length - 1; index++ )
+            { // every knot of the FFN waves once the learnrate to the next layer
+                double tempBias = 0;
+                for ( int pos0 = 0; pos0 < learnRateT[ index -1 ].sizeY; pos0++ )
+                {   // here is the wave
+                    tempBias += learnRateT[ index - 1].data[ 0, pos0 ];
+                }
+                learnRateT[index].MultiplyScalar(tempBias);
+
+            }
+            // dataOutputArray
+            learnRateT[ learnRateT.Length - 1].MultiplySameSize(dNetOutput.DataNetInit( dataOutputArray ) );
+            for (int index = learnRateT.Length - 2; index > 0; index--)
+            { // every knot of the FFN waves once the learnrate to the next layer
+                double tempBias = 0;
+                for (int pos0 = 0; pos0 < learnRateT[index + 1].sizeY; pos0++ )
+                {   // here is the wave
+                    tempBias += learnRateT[index + 1].data[0, pos0 ];
+                }
+                learnRateT[index].MultiplyScalar(tempBias);
 
             }
 
@@ -1123,17 +1144,15 @@ namespace MatrixFFN
                 if (target != adaptLernRateOld)
                 {
                     // learning rate field for the speed reset
-                    for (int pos = 0; pos < (learnRateT.Length - 1); pos++)
+                    for (int pos = 0; pos < learnRateT.Length; pos++)
                     {
-                        Matrix.MultiplyScalar(weightsLearnrates[pos], 
-                            ( 1 / adaptLernRateOld ), learnRateTprev[ pos + 1 ] );
+                        learnRateTprev[ pos ].MultiplyScalar( ( 1 / adaptLernRateOld ) );
 
                     }
                     // learning rate field for the speed set
-                   for ( int pos = 0; pos < (learnRateT.Length - 1); pos++)
+                   for ( int pos = 0; pos < learnRateT.Length; pos++)
                     {
-                        Matrix.MultiplyScalar(weightsLearnrates[pos], 
-                            target, learnRateTprev[ pos + 1 ] );
+                        learnRateTprev[ pos ].MultiplyScalar( target );
 
                     }
                     adaptLernRateOld = target;
@@ -1145,10 +1164,9 @@ namespace MatrixFFN
             else
             {
                 // learning rate field for the speed set
-                for ( int pos = 0; pos < (learnRateT.Length - 1); pos++)
+                for ( int pos = 0; pos < learnRateT.Length; pos++)
                 {
-                    Matrix.MultiplyScalar(weightsLearnrates[pos], 
-                        target, learnRateTprev[ pos + 1 ] );
+                    learnRateTprev[ pos ].MultiplyScalar( target );
 
                 }
                 adaptLernRateOld = target;

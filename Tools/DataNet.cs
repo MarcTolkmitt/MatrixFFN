@@ -32,9 +32,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 06.07.2023
-        /// last edit: 28.11.26
+        /// last edit: 30.11.26
         /// </summary>
-        public Version version = new("1.0.13");
+        public Version version = new("1.1.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -128,7 +128,7 @@ namespace MatrixFFN.Tools
                     tempMin, tempMax, tempSchritte);
                 Add(muster);
                 lernRateT.data[0, feature] = muster.learnValue;
-
+                
             }
             
             return( lernRateT );

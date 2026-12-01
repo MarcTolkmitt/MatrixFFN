@@ -37,15 +37,17 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 12.09.2024
-        /// last edit: 30.11.26
+        /// last edit: 01.12.26
         /// 27.11.26: Excel über DbaseFrame ( FFN.ReadExcelData ) statt NPOIwrap, 'dataFileName' statt 'myData',
         ///           LoadDataFromExcel liefert den Erfolg ( vorher void, las das Blatt zweimal ) und prueft die Daten
         ///           wie FFN ( FFN.CheckDataLayout ); Datenpruefung in Fit, Fit_LocalData, DataNetInit war umgekehrt
         ///           ( != statt == ): passende Daten wurden abgewiesen ( H4 ); Predict addiert biasT[ pos + 1 ] ( H5, vorher
         ///           biasT[ pos ]: Absturz bei verschieden großen Schichten ); H1 und H3 wie in FFN, H2 bleibt
+        /// 29.11.26: Lernwerte wie in FFN ( Wellen in DataNetInit, SetLearningRate ueber learnRateTprev, Start 1 )
         /// 30.11.26: PredictBlock ( Block von x fuer Simulationen, Datenfenster )
+        /// 01.12.26: Train und Train_LocalData schreiben in die vorhandene deltaWeights wie FFN ( RTX 5060 Ti, 3-2048-2048-2048-1: 82 bis 105 ms -> 8.2 ms )
         /// </summary> 
-        public Version version = new("1.1.0");
+        public Version version = new("1.2.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -301,7 +303,7 @@ namespace MatrixFFN
                 biasT[ pos ] = new MatrixILGPU(
                     1, layersTopic[ pos ], -1, 1 );
                 learnRateT[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 0.1 );
-                learnRateTprev[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 0.1 );
+                learnRateTprev[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 1 );
                 netLayers[ pos ] = new MatrixILGPU( layersTopic[ pos ], 1, 0.0 );
                 netLayersT[ pos ] = MatrixILGPU.Transpose( netLayers[ pos ] );
                 //gradientT[pos] = new MatrixILGPU(1, layersTopic[pos], 0);
@@ -812,9 +814,8 @@ namespace MatrixFFN
             // now the errors will be corrected
             for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
             {
-                deltaWeights[ pos - 1 ] =
-                    MatrixILGPU.Multiply( gradientT[ pos ],
-                        netLayers[ pos - 1 ] );
+                MatrixILGPU.Multiply( gradientT[ pos ],
+                        netLayers[ pos - 1 ], deltaWeights[ pos - 1 ] );
                 weights[ pos - 1 ].AddMatrix( deltaWeights[ pos - 1 ] );
                 MatrixILGPU.Transpose( weights[ pos - 1 ], weightsT[ pos - 1 ] );
                 // a detail to question: Multiply/Add ?
@@ -849,9 +850,9 @@ namespace MatrixFFN
 
             // forward the data into the input layer
             // H1 ( 27.11.26 ): netLayers[ 0 ] setzen wie in FFN ( nur Referenz )
-            netLayers[ 0 ] = localNetLayers0[ sampleN ];
+            netLayers[ 0 ].data = localNetLayers0[ sampleN ].data;
             // no clone is needed for speed
-            MatrixILGPU.Transpose( localNetLayers0[ sampleN ], netLayersT[ 0 ] );
+            MatrixILGPU.Transpose( netLayers[ 0 ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
             for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
             {   // from here we can target for the speed
@@ -888,9 +889,8 @@ namespace MatrixFFN
             // now the errors will be corrected
             for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
             {
-                deltaWeights[ pos - 1 ] =
-                    MatrixILGPU.Multiply( gradientT[ pos ],
-                        netLayers[ pos - 1 ] );
+                MatrixILGPU.Multiply( gradientT[ pos ],
+                        netLayers[ pos - 1 ], deltaWeights[ pos - 1 ] );
                 weights[ pos - 1 ].AddMatrix( deltaWeights[ pos - 1 ] );
                 MatrixILGPU.Transpose( weights[ pos - 1 ], weightsT[ pos - 1 ] );
                 // a detail to question: Multiply/Add ?
@@ -1073,14 +1073,41 @@ namespace MatrixFFN
                         "( 'any' ( inputArray.Length != layersTopic[ 0 ] )" +
                         "\r\n|| 'any' ( outputArray.Length != layersTopic[ layersNo -1 ] ) )" );
 
-            learnRateT[ 0 ] = dNetInput.DataNetInit( dataInputArray );
-            learnRateT[ ( layersNo - 1 ) ] = dNetOutput.DataNetInit( dataOutputArray );
-
-            // learning values field is written for the speed
-            for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
+            // the global learn values first ( same as in the constructor )
+            for ( int pos = 0; pos < layersNo; pos++ )
             {
-                learnRateTprev[ pos + 1 ] =
-                    MatrixILGPU.Multiply( weightsLearnrates[ pos ], learnRateT[ pos ] );
+                learnRateT[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 0.1 );
+
+            }
+            // dataInputArray
+            MatrixILGPU tempLearn = dNetInput.DataNetInit( dataInputArray );
+            // 'DataNetILGPU' writes the learn values on the CPU side only
+            tempLearn.SynchronizeGPU( );
+            learnRateT[ 0 ].MultiplySameSize( tempLearn );
+            for ( int index = 1; index < learnRateT.Length - 1; index++ )
+            { // every knot of the FFN waves once the learnrate to the next layer
+                double tempBias = 0;
+                learnRateT[ index - 1 ].SynchronizeCPU( );
+                for ( int pos0 = 0; pos0 < learnRateT[ index - 1 ].sizeY; pos0++ )
+                {   // here is the wave
+                    tempBias += learnRateT[ index - 1 ].data[ 0, pos0 ];
+                }
+                learnRateT[ index ].MultiplyScalar( tempBias );
+
+            }
+            // dataOutputArray
+            tempLearn = dNetOutput.DataNetInit( dataOutputArray );
+            tempLearn.SynchronizeGPU( );
+            learnRateT[ learnRateT.Length - 1 ].MultiplySameSize( tempLearn );
+            for ( int index = learnRateT.Length - 2; index > 0; index-- )
+            { // every knot of the FFN waves once the learnrate to the next layer
+                double tempBias = 0;
+                learnRateT[ index + 1 ].SynchronizeCPU( );
+                for ( int pos0 = 0; pos0 < learnRateT[ index + 1 ].sizeY; pos0++ )
+                {   // here is the wave
+                    tempBias += learnRateT[ index + 1 ].data[ 0, pos0 ];
+                }
+                learnRateT[ index ].MultiplyScalar( tempBias );
 
             }
 
@@ -1105,17 +1132,15 @@ namespace MatrixFFN
                 if ( target != adaptLernRateOld )
                 {
                     // learning rate field for the speed reset
-                    for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
+                    for ( int pos = 0; pos < learnRateT.Length; pos++ )
                     {
-                        MatrixILGPU.MultiplyScalar( weightsLearnrates[ pos ], 
-                            ( 1 / adaptLernRateOld ), learnRateTprev[ pos + 1 ] );
+                        learnRateTprev[ pos ].MultiplyScalar( ( 1 / adaptLernRateOld ) );
 
                     }
                     // learning rate field for the speed set
-                    for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
+                    for ( int pos = 0; pos < learnRateT.Length; pos++ )
                     {
-                        MatrixILGPU.MultiplyScalar( weightsLearnrates[ pos ], 
-                            target, learnRateTprev[ pos + 1 ]  );
+                        learnRateTprev[ pos ].MultiplyScalar( target );
 
                     }
                     adaptLernRateOld = target;
@@ -1128,10 +1153,9 @@ namespace MatrixFFN
             else
             {
                 // learning rate field for the speed set
-                for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
+                for ( int pos = 0; pos < learnRateT.Length; pos++ )
                 {
-                    MatrixILGPU.MultiplyScalar( weightsLearnrates[ pos ], 
-                        target, learnRateTprev[ pos + 1 ] );
+                    learnRateTprev[ pos ].MultiplyScalar( target );
 
                 }
                 adaptLernRateOld = target;

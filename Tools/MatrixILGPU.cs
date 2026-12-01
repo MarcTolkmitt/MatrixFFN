@@ -73,7 +73,7 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 30.11.26
+        /// last edit: 01.12.26
         /// 27.11.26: Kontext mit EnableAlgorithms ( ILGPU 1.5.3 braucht es für ExpF in den Kernels )
         /// 28.11.26: Größengrenzen in der Klassenbeschreibung ( gemessen auf SERVER25 )
         /// 28.11.26: Multiply-Kernel summiert lokal und weist zu ( wie 'Matrix' )
@@ -83,8 +83,9 @@ namespace MatrixFFN.Tools
         ///           Texte 'source' statt 'internal' ( statische Funktionen ), Hinweis 'Ergebnis bleibt auf der GPU'
         /// 29.11.26: Kernel AddMatrix_instance eindimensional ( Index1D, AsContiguous ): schmale Matrizen schneller, sizeY ueber 65535
         /// 30.11.26: Sigmoid-Kernel mit 'ExpDouble' statt Math.Exp ( RTX 5060 Ti, 2048 x 2048: 41 ms -> 0.7 ms ); AddBias fuer den Block
+        /// 01.12.26: MS_Sum( ) summiert auf der CPU wie 'Matrix' ( vorher immer 0, die Summe kam nicht aus dem Kernel zurueck )
         /// </summary>
-        public Version version = new("1.1.0");
+        public Version version = new("1.2.0");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -247,100 +248,100 @@ namespace MatrixFFN.Tools
                     return;
                 context = Context.Create( builder => builder.Default( ).EnableAlgorithms( ) );
                 device = context.GetPreferredDevice( false );
-                Accelerator acc = device.CreateAccelerator( context );
-// definition of the 'Action's -> loading of the kernel functions
-                    actionAddScalar_instance = acc.LoadAutoGroupedStreamKernel<
+                accelerator = device.CreateAccelerator( context );
+                
+                // definition of the 'Action's -> loading of the kernel functions
+                    actionAddScalar_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         double
                         >( AddScalar_instance_Kernel );
-                    actionAddScalar_static = acc.LoadAutoGroupedStreamKernel<
+                    actionAddScalar_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         double,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( AddScalar_static_Kernel );
-                    actionAddMatrix_instance = acc.LoadAutoGroupedStreamKernel<
+                    actionAddMatrix_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index1D,
                         ArrayView1D<double, Stride1D.Dense>,
                         ArrayView1D<double, Stride1D.Dense>
                         >( AddMatrix_instance_Kernel );
-                    actionAddBias_instance = acc.LoadAutoGroupedStreamKernel<
+                    actionAddBias_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( AddBias_instance_Kernel );
-                    actionAddMatrix_static = acc.LoadAutoGroupedStreamKernel<
+                    actionAddMatrix_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( AddMatrix_static_Kernel );
-                    actionSubtractMatrix_instance = acc.LoadAutoGroupedStreamKernel<
+                    actionSubtractMatrix_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( SubtractMatrix_instance_Kernel );
-                    actionSubtractMatrix_static = acc.LoadAutoGroupedStreamKernel<
+                    actionSubtractMatrix_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( SubtractMatrix_static_Kernel );
-                    actionTranspose_static = acc.LoadAutoGroupedStreamKernel<
+                    actionTranspose_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( Transpose_static_Kernel );
-                    actionMultiplyScalar_instance = acc.LoadAutoGroupedStreamKernel<
+                    actionMultiplyScalar_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         double
                         >( MultiplyScalar_instance_Kernel );
-                    actionMultiplyScalar_static = acc.LoadAutoGroupedStreamKernel<
+                    actionMultiplyScalar_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         double,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( MultiplyScalar_static_Kernel );
-                    actionMultiplySameSize_instance = acc.LoadAutoGroupedStreamKernel<
+                    actionMultiplySameSize_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( MultiplySameSize_instance_Kernel );
-                    actionMultiplySameSize_static = acc.LoadAutoGroupedStreamKernel<
+                    actionMultiplySameSize_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( MultiplySameSize_static_Kernel );
-                    actionMultiply_static = acc.LoadAutoGroupedStreamKernel<
+                    actionMultiply_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>,
                         int,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( Multiply_static_Kernel );
-                    actionToSigmoid_instance = acc.LoadAutoGroupedStreamKernel<
+                    actionToSigmoid_instance = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( ToSigmoid_instance_Kernel );
-                    actionToSigmoid_static = acc.LoadAutoGroupedStreamKernel<
+                    actionToSigmoid_static = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( ToSigmoid_static_Kernel );
-                    actionDeriveSigmoid_any = acc.LoadAutoGroupedStreamKernel<
+                    actionDeriveSigmoid_any = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         ArrayView2D<double, Stride2D.DenseX>
                         >( DeriveSigmoid_any_Kernel );
-                    actionMeanSquare_any = acc.LoadAutoGroupedStreamKernel<
+                    actionMeanSquare_any = accelerator.LoadAutoGroupedStreamKernel<
                         Index2D,
                         ArrayView2D<double, Stride2D.DenseX>,
                         double
                         >( MeanSquare_any_Kernel );
-                Volatile.Write( ref accelerator, acc );
             }   // ende: nur der erste Aufruf baut den Motor
 
         }   // Ende: void EnsureEngine
@@ -1666,14 +1667,11 @@ namespace MatrixFFN.Tools
         public double MS_Sum( )
         {
             double sum = 0;
+            SynchronizeCPU();
+            for ( int posX = 0; posX < sizeX; posX++ )
+                for ( int posY = 0; posY < sizeY; posY++ )
+                    sum += data[ posX, posY ] * data[ posX, posY ];
 
-            actionMeanSquare_any(
-                dataIl.Extent.ToIntIndex(),
-                dataIl,
-                sum );
-            accelerator.Synchronize();
-
-            double sqrtsum = Math.Sqrt(sum);
             return ( sum );
 
         }   // end: MS_Sum
