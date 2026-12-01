@@ -16,6 +16,7 @@
 ==================================================================== */
 
 using MatrixFFN.Tools;
+using NPOIwrap;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,6 +38,7 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 12.09.2024
+<<<<<<< HEAD
         /// last edit: 01.12.26
         /// 27.11.26: Excel über DbaseFrame ( FFN.ReadExcelData ) statt NPOIwrap, 'dataFileName' statt 'myData',
         ///           LoadDataFromExcel liefert den Erfolg ( vorher void, las das Blatt zweimal ) und prueft die Daten
@@ -48,6 +50,11 @@ namespace MatrixFFN
         /// 01.12.26: Train und Train_LocalData schreiben in die vorhandene deltaWeights wie FFN ( RTX 5060 Ti, 3-2048-2048-2048-1: 82 bis 105 ms -> 8.2 ms )
         /// </summary> 
         public Version version = new("1.2.0");
+=======
+        /// last edit: 05.10.24
+        /// </summary> 
+        public Version version = new("1.0.9");
+>>>>>>> parent of de1380c (Demoprogramm aus ILGPU-Test eingepflegt: Anwendung und NuGet-Paket in einem Build)
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -217,9 +224,9 @@ namespace MatrixFFN
         /// </summary>
         MatrixILGPU[] localtargetT;
         /// <summary>
-        /// Name der zuletzt mit 'LoadDataFromExcel()' gelesenen Datei ( 27.11.26 statt NPOIwrap 'myData' )
+        /// NPOI-wrapper to read/write Excel-files
         /// </summary>
-        public string dataFileName = "";
+        public NPOIexcel myData = new();
         /// <summary>
         /// local data dimension input
         /// </summary>
@@ -1229,16 +1236,19 @@ namespace MatrixFFN
         /// <param name="useHeaders">using a header line of cells?</param>
         /// <param name="noOfInputs">optional you give it manually</param>
         /// <param name="noOfOutputs">optional you give it manually</param>
-        /// <returns>success of operation</returns>
-        public bool LoadDataFromExcel( string fileName,
+        public void LoadDataFromExcel( string fileName,
             int sheetNumber = 0, bool useHeaders = true,
             int noOfInputs = 0, int noOfOutputs = 0 )
         {
-            // Excel über DbaseFrame ( 27.11.26 statt NPOIwrap ), wie in FFN
-            if ( !FFN.ReadExcelData( fileName, sheetNumber, useHeaders,
-                    out string[] headers, out double[][] doubles, out string readFileName ) )
-                return ( false );
-            dataFileName = readFileName;
+            if ( fileName != "" )
+                myData.ReadWorkbook( fileName, true );
+            else
+                myData.ReadWorkbook();
+            myData.ReadSheets();
+            myData.ReadSheetAsListDouble( sheetNumber, useHeaders );
+            string[] headers = myData.GetHeaderNo( sheetNumber );
+            myData.ReadSheetAsListDouble( sheetNumber );
+            double[][] doubles = myData.DataListDoubleAsArrayJagged();
             int ins = 0;
             int outs = 0;
             if ( useHeaders )
@@ -1266,7 +1276,6 @@ namespace MatrixFFN
                     ref localOutputArrayField[ row ] );
             localIns = ins;
             localOuts = outs;
-            return ( true );
 
         }   // end: LoadDataFromExcel
 

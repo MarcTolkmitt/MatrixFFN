@@ -41,6 +41,7 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
+<<<<<<< HEAD
         /// last edit: 30.11.26
         /// 27.11.26: Excel ueber DbaseFrame ( ExcelInterop ) statt NPOIwrap: ReadExcelData, MatrixToRows,
         ///           RowsToMatrix; Feld 'dataFileName' ersetzt 'myData'; CheckDataLayout: die Daten haben zu passen
@@ -49,6 +50,11 @@ namespace MatrixFFN
         ///           alle Muster ( H3 ); der multiplizierte Bias ( H2 ) bleibt ( Vorgabe des Nutzers, eigenes Thema )
         /// </summary>
         public Version version = new("1.1.0");
+=======
+        /// last edit: 07.10.24
+        /// </summary>
+        public Version version = new("1.0.20");
+>>>>>>> parent of de1380c (Demoprogramm aus ILGPU-Test eingepflegt: Anwendung und NuGet-Paket in einem Build)
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -219,9 +225,9 @@ namespace MatrixFFN
         /// </summary>
         Matrix[] localtargetT;
         /// <summary>
-        /// Name der zuletzt mit 'LoadDataFromExcel()' gelesenen Datei ( 27.11.26 statt NPOIwrap 'myData' )
+        /// NPOI-wrapper to read/write Excel-files
         /// </summary>
-        public string dataFileName = "";
+        public NPOIexcel myData = new();
         /// <summary>
         /// local data dimension input
         /// </summary>
@@ -1236,6 +1242,7 @@ namespace MatrixFFN
         }   // end: PartArray
 
         /// <summary>
+<<<<<<< HEAD
         /// Liest eine Excel-Tabelle ueber DbaseFrame ( ExcelInterop, nur lesen ) und beendet Excel danach.
         /// Abbruch, defekte Datei, fehlendes Blatt oder unpassende Daten werden per MessageBox gemeldet.
         /// </summary>
@@ -1368,6 +1375,8 @@ namespace MatrixFFN
         }   // Ende: void CheckDataLayout
 
         /// <summary>
+=======
+>>>>>>> parent of de1380c (Demoprogramm aus ILGPU-Test eingepflegt: Anwendung und NuGet-Paket in einem Build)
         /// Loads the training data from an Excel-file. Always asks
         /// for the filename with dialog.
         /// </summary>
@@ -1381,12 +1390,25 @@ namespace MatrixFFN
             int sheetNumber = 0, bool useHeaders = true,
             int noOfInputs = 0, int noOfOutputs = 0 )
         {
-            // Excel ueber DbaseFrame ( 27.11.26 statt NPOIwrap ): nur lesen, Excel danach beenden,
-            // Fehler werden in ReadExcelData gemeldet
-            if ( !ReadExcelData( fileName, sheetNumber, useHeaders,
-                    out string[] headers, out double[][] doubles, out string readFileName ) )
+            bool ok = true;
+            if ( fileName != "" )
+                ok = myData.ReadWorkbook( fileName, true );
+            else
+                ok = myData.ReadWorkbook();
+            if ( !ok )
+            {
+                MessageBox.Show( "dialog not successful...",
+                    "Maybe because of cancel",
+                    MessageBoxButton.OK, MessageBoxImage.Warning );
                 return ( false );
-            dataFileName = readFileName;
+
+            }
+            string[] headers = ["input", "output"];
+            myData.ReadSheets();
+            myData.ReadSheetAsListDouble( sheetNumber , useHeaders );
+            if ( useHeaders )
+                headers = myData.GetHeaderNo( sheetNumber );
+            double[][] doubles = myData.DataListDoubleAsArrayJagged();
             /*
             string message = $"doubles.Length: {doubles.Length}, "
                 + $"doubles[0].Length: {doubles[0].Length}, "

@@ -45,6 +45,7 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
+<<<<<<< HEAD
         /// last edit: 30.11.26
         /// 27.11.26: Dateiname der Daten aus 'network.dataFileName' ( DbaseFrame statt NPOIwrap )
         /// 30.11.26: 'train' zeichnet über den Dispatcher ( ForwardUiPredictNow, vorher Programmende )
@@ -65,6 +66,11 @@ namespace MatrixFFN
         /// 30.11.26: Parabel hebt die Auswahl 'Load' auf
         /// </summary>
         public Version version = new("1.1.14");
+=======
+        /// last edit: 11.10.24
+        /// </summary>
+        public Version version = new("1.0.17");
+>>>>>>> parent of de1380c (Demoprogramm aus ILGPU-Test eingepflegt: Anwendung und NuGet-Paket in einem Build)
         /// <summary>
         /// local FFN
         /// </summary>
@@ -153,7 +159,10 @@ namespace MatrixFFN
         /// storage from UI for threads: 'CheckBox' network init
         /// </summary>
         bool initCheck;
-        // 27.11.26: Feld 'datasetChoice' entfernt ( nie benutzt, die Methoden haben eigene lokale Variablen )
+        /// <summary>
+        /// storage from UI for threads: chosen data source
+        /// </summary>
+        int datasetChoice;
 
         /// <summary>
         /// Constructor to init all the components ( UI ).
@@ -770,7 +779,7 @@ namespace MatrixFFN
             }
             // order the 'CheckBox's
             _datasetCheckLoad.IsChecked = true;
-            _labelLoadDataset.Content = network.dataFileName;
+            _labelLoadDataset.Content = network.myData.fileName;
 
             xValues = new double[ network.localInputArrayField.Length ];
             yValues = new double[ network.localOutputArrayField.Length ];
@@ -957,6 +966,7 @@ namespace MatrixFFN
         /// <param name="e"></param>
         private void _ButtonAutomaticTraining_Click( object sender, RoutedEventArgs e )
         {
+            bool networkOK;
             // training in intervals ( start/resume for the 'automaticLoopThread' )
             if ( !isAutomatic && ( textBoxInputEpochs > 0 ) )
             {
