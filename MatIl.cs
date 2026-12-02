@@ -35,6 +35,10 @@ namespace Matrix2DimILGPU
     public class MatIl
     {
         /// <summary>
+        /// last edit: 01.12.26
+        /// </summary>
+        public Version version = new("0.1");
+        /// <summary>
         /// 2 Versionen: CPU und GPU
         /// </summary>
         public float[,] data;

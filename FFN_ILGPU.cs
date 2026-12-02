@@ -16,7 +16,7 @@
 ==================================================================== */
 
 using MatrixFFN.Tools;
-using NPOIwrap;
+using DbaseFrame;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,9 +38,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 12.09.2024
-        /// last edit: 05.10.24
+        /// last edit: 01.12.26
         /// </summary> 
-        public Version version = new("1.0.9");
+        public Version version = new("1.1.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -210,9 +210,9 @@ namespace MatrixFFN
         /// </summary>
         MatrixILGPU[] localtargetT;
         /// <summary>
-        /// NPOI-wrapper to read/write Excel-files
+        /// Excel Interop for the data import.
         /// </summary>
-        public NPOIexcel myData = new();
+        public ExcelInterop myData = null!;
         /// <summary>
         /// local data dimension input
         /// </summary>
@@ -1132,14 +1132,32 @@ namespace MatrixFFN
             int noOfInputs = 0, int noOfOutputs = 0 )
         {
             if ( fileName != "" )
-                myData.ReadWorkbook( fileName, true );
+                myData = new ExcelInterop( fileName, true, useHeaders, true );
             else
-                myData.ReadWorkbook();
-            myData.ReadSheets();
-            myData.ReadSheetAsListDouble( sheetNumber, useHeaders );
-            string[] headers = myData.GetHeaderNo( sheetNumber );
-            myData.ReadSheetAsListDouble( sheetNumber );
-            double[][] doubles = myData.DataListDoubleAsArrayJagged();
+                myData = new ExcelInterop( "", false, useHeaders, true );
+            string[] headers;
+            List<double[]> dataList;
+            try
+            {
+                if ( !myData.SelectSheet( sheetNumber ) )
+                    throw new ArgumentException(
+                        $"FFN_ILGPU.LoadDataFromExcel: no sheet {sheetNumber}, Abort!" );
+                myData.ReadDoubles();
+                headers = myData.headers;
+                myData.ConvertMultiDimArrayToList( myData.valuesDoubleArray, out dataList );
+
+            }
+            catch ( InvalidDataException ex )
+            {   // same exception as 'FFN'
+                throw new ArgumentException( ex.Message, ex );
+
+            }   // end: same exception as 'FFN'
+            finally
+            {   // otherwise Excel keeps running
+                myData.ExcelInteropQuit();
+
+            }   // end: otherwise Excel keeps running
+            double[][] doubles = dataList.ToArray();
             int ins = 0;
             int outs = 0;
             if ( useHeaders )

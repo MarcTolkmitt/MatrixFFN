@@ -14,6 +14,10 @@ namespace MatrixFFN.Tools
     public class Message
     {
         /// <summary>
+        /// last edit: 01.12.26
+        /// </summary>
+        public Version version = new("0.1");
+        /// <summary>
         /// Shows a 'MessageBox' for convenience.
         /// </summary>
         /// <param name="text"></param>
