@@ -91,7 +91,7 @@ First working versions will be there from 04.10.24 - please be patient.
 
 You can if you want donate to me. I always can use it, thank you.
 
-https://www.paypal.com/ncp/payment/F4QDBSHGTXN2S
+https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ## <u>5. affiliate links</u>
 
