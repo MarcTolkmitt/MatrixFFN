@@ -32,9 +32,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 06.07.2023
-        /// last edit: 02.10.24
+        /// last edit: 06.12.26
         /// </summary>
-        public Version version = new("1.0.12");
+        public Version version = new("1.1.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -122,6 +122,8 @@ namespace MatrixFFN.Tools
                 lernRateT.data[ 0, feature ] = muster.learnValue;
 
             }
+            // the learning values have to reach the GPU-side ( 06.12.26 )
+            lernRateT.SynchronizeGPU( );
 
             return ( lernRateT );
 

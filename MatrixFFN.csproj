@@ -12,7 +12,7 @@ Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>Marc Tolkmitt</Authors>
     <Company>Marc Tolkmitt privat -&gt; Apache Licence 2.0</Company>
     <PackageProjectUrl>https://github.com/MarcTolkmitt/MatrixFFN</PackageProjectUrl>
