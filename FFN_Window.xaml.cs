@@ -47,7 +47,7 @@ namespace MatrixFFN
         /// created on: 08.07.2023
         /// last edit: 15.12.26
         /// </summary>
-        public Version version = new("1.1.5");
+        public Version version = new("1.1.9");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -95,6 +95,11 @@ namespace MatrixFFN
         /// Flag for the automatic training ( stop is 0, pause is 1, auto is 2 ). 
         /// </summary>
         bool isAutomatic = false;
+        /// <summary>
+        /// All trained epochs of this network including the dropped generations
+        /// of the automatic training ( the file version shows 'network.epochsNumber' ).
+        /// </summary>
+        long epochsTotal = 0;
         /// <summary>
         /// the working directory
         /// </summary>
@@ -468,9 +473,11 @@ namespace MatrixFFN
                 // loading the old network is not destroying the local data
                 if ( datasetChoice == 2 )
                     network.Fit_LocalData( textBoxInputEpochs );
+                epochsTotal += textBoxInputEpochs;
                 if ( !isAutomatic )
                 {   // stop was pressed: the interrupted generation is dropped
                     network.LoadData( network.fileName );
+                    ForwardUiShowText( network.fitText );
                     ForwardUiPredictNow();
                     break;
                 }
@@ -496,7 +503,8 @@ namespace MatrixFFN
         {
             Action forward = new Action( () =>
             {
-                _textBlockOutput.Text = text;
+                _textBlockOutput.Text = $"epochs of the file version: {network.epochsNumber}, "
+                    + $"total epochs: {epochsTotal}\n" + text;
             } );
             Dispatcher.Invoke( forward, DispatcherPriority.Normal );
 
@@ -556,6 +564,7 @@ namespace MatrixFFN
             if ( File.Exists( network.fileName ) )
             {
                 network.LoadData( network.fileName );
+                epochsTotal = network.epochsNumber;
                 // show the loaded data
                 canvasTopicWindow_NetLayers.workingTopic = network.workingTopic;
                 canvasTopicWindow_NetLayers.ShowTopic();
@@ -593,6 +602,7 @@ namespace MatrixFFN
                 network.fileName = dialog.FileName;
                 SetLabelFileName();
                 network.LoadData( network.fileName );
+                epochsTotal = network.epochsNumber;
                 // show the loaded data
                 canvasTopicWindow_NetLayers.workingTopic = network.workingTopic;
                 canvasTopicWindow_NetLayers.ShowTopic();
@@ -704,8 +714,10 @@ namespace MatrixFFN
             outputArrayField = new double[ 21 ][];
             xValues = new double[ 21 ];
             yValues = new double[ 21 ];
-            int showIn = int.Parse( _textBoxShowIn.Text );
-            int showOut = int.Parse( _textBoxShowOut.Text );
+            int.TryParse( _textBoxShowIn.Text, out int showIn );     // an empty field gives 0
+            int.TryParse( _textBoxShowOut.Text, out int showOut );
+            showIn = Math.Clamp( showIn, 0, 1 );     // parable: 2 inputs, 1 output
+            showOut = Math.Clamp( showOut, 0, 0 );
             for ( int pos = 0; pos < 21; pos++ )
             {
                 inputArrayField[ pos ] = new double[ 2 ]
@@ -772,6 +784,7 @@ namespace MatrixFFN
             }
             // order the 'CheckBox's
             _datasetCheckLoad.IsChecked = true;
+            EnableUiTrainPred( );
             _labelLoadDataset.Content = network.myData.fileName;
 
             xValues = new double[ network.localInputArrayField.Length ];
@@ -857,6 +870,7 @@ namespace MatrixFFN
             _datasetCheckLoad.IsChecked = false;
             string fullFileName = GetDirectory() + "FFN.network";
             network = new FFN( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
+            epochsTotal = 0;
 
             ForwardUiStatusCheckDone( "done creating the new network." );
 
@@ -1056,6 +1070,7 @@ namespace MatrixFFN
                             fitText = network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
                         if ( datasetChoice == 2 )
                             fitText = network.Fit_LocalData( textBoxInputEpochs );
+                        epochsTotal += textBoxInputEpochs;
                         network.SaveData( network.fileName );
                         ForwardUiShowText( fitText );
                         ForwardUiPredictNow( );
@@ -1116,16 +1131,17 @@ namespace MatrixFFN
         {
             if ( !_initCheck.IsChecked == true )
                 return;
-            int showIn = int.Parse( _textBoxShowIn.Text );
-            int showOut = int.Parse( _textBoxShowOut.Text );
+            if ( !int.TryParse( _textBoxShowIn.Text, out int showIn )
+                || !int.TryParse( _textBoxShowOut.Text, out int showOut ) )
+                return;   // while typing the field can be empty
             if ( showIn < 0 )
                 showIn = 0;
-            if ( showIn >= xValues.Length )
-                showIn = ( xValues.Length - 1 );
+            if ( showIn >= network.layersTopic[ 0 ] )
+                showIn = ( network.layersTopic[ 0 ] - 1 );
             if ( showOut < 0 )
                 showOut = 0;
-            if ( showOut >= yValues.Length )
-                showOut = ( yValues.Length - 1 );
+            if ( showOut >= network.layersTopic[ ^1 ] )
+                showOut = ( network.layersTopic[ ^1 ] - 1 );
             if ( ( _initCheck.IsChecked == true )
                 && ( _datasetCheckParable.IsChecked == true ) )
             {
@@ -1160,16 +1176,17 @@ namespace MatrixFFN
         {
             if ( !_initCheck.IsChecked == true )
                 return;
-            int showIn = int.Parse( _textBoxShowIn.Text );
-            int showOut = int.Parse( _textBoxShowOut.Text );
+            if ( !int.TryParse( _textBoxShowIn.Text, out int showIn )
+                || !int.TryParse( _textBoxShowOut.Text, out int showOut ) )
+                return;   // while typing the field can be empty
             if ( showIn < 0 )
                 showIn = 0;
-            if ( showIn >= xValues.Length )
-                showIn = ( xValues.Length - 1 );
+            if ( showIn >= network.layersTopic[ 0 ] )
+                showIn = ( network.layersTopic[ 0 ] - 1 );
             if ( showOut < 0 )
                 showOut = 0;
-            if ( showOut >= yValues.Length )
-                showOut = ( yValues.Length - 1 );
+            if ( showOut >= network.layersTopic[ ^1 ] )
+                showOut = ( network.layersTopic[ ^1 ] - 1 );
             if ( _datasetCheckParable.IsChecked == true )
             {
                 for ( int pos = 0; pos < xValues.Length; pos++ )
@@ -1200,7 +1217,9 @@ namespace MatrixFFN
         /// <param name="e"></param>
         private void _TextBoxInputEpochs_TextChanged( object sender, TextChangedEventArgs e )
         {
-            textBoxInputEpochs = int.Parse( _textBoxInputEpochs.Text );
+            // while typing the field can be empty: the last valid number stays
+            if ( int.TryParse( _textBoxInputEpochs.Text, out int epochs ) && ( epochs > 0 ) )
+                textBoxInputEpochs = epochs;
 
         }   // end: _TextBoxInputEpochs_TextChanged
 

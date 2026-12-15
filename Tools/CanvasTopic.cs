@@ -38,13 +38,13 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// <para>last edit: 08.10.24</para>
+        /// <para>last edit: 15.12.26</para>
         /// </summary>
-        public new Version version = new("1.0.14");
+        public new Version version = new("1.1.0");
         /// <summary>
         /// Basic topic string - minimum for an FFN.
         /// </summary>
-        public string basicTopic = "5,7,666.";
+        public string basicTopic = "2,2,1.";
         /// <summary>
         /// Topic in the course of the program.
         /// </summary>
