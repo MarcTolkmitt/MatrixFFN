@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 15.12.26
         /// </summary> 
-        public Version version = new("1.2.10");
+        public Version version = new("1.2.11");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -1043,15 +1043,13 @@ namespace MatrixFFN
                     // learning rate field for the speed reset
                     for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
                     {
-                        MatrixILGPU.MultiplyScalar( weightsLearnrates[ pos ], 
-                            ( 1 / adaptLernRateOld ), learnRateTprev[ pos + 1 ] );
+                        learnRateTprev[ pos + 1 ].MultiplyScalar( ( 1 / adaptLernRateOld ) );
 
                     }
                     // learning rate field for the speed set
                     for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
                     {
-                        MatrixILGPU.MultiplyScalar( weightsLearnrates[ pos ], 
-                            target, learnRateTprev[ pos + 1 ]  );
+                        learnRateTprev[ pos + 1 ].MultiplyScalar( target );
 
                     }
                     adaptLernRateOld = target;
@@ -1066,8 +1064,7 @@ namespace MatrixFFN
                 // learning rate field for the speed set
                 for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
                 {
-                    MatrixILGPU.MultiplyScalar( weightsLearnrates[ pos ], 
-                        target, learnRateTprev[ pos + 1 ] );
+                    learnRateTprev[ pos + 1 ].MultiplyScalar( target );
 
                 }
                 adaptLernRateOld = target;
