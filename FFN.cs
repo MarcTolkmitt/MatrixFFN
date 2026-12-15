@@ -41,9 +41,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 01.12.26
+        /// last edit: 15.12.26
         /// </summary>
-        public Version version = new("1.1.2");
+        public Version version = new("1.2.6");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -424,7 +424,7 @@ namespace MatrixFFN
             fileName = name;
             if (epochsNumber == 0)
                 return;
-            using var writer = new BinaryWriter( File.OpenWrite( fileName ) );
+            using var writer = new BinaryWriter( File.Create( fileName ) );
             writer.Write( biasT.Length );
             for ( int pos = 0; pos < biasT.Length; pos++ )
                 biasT[ pos ].SaveDataToWriter( writer );
@@ -481,6 +481,12 @@ namespace MatrixFFN
             writer.Write( adaptLernRate );
             writer.Write( adaptLernRateOld );
             writer.Write( fitText );
+            writer.Write( weightsLearnrates.Length );
+            for ( int pos = 0; pos < weightsLearnrates.Length; pos++ )
+                weightsLearnrates[ pos ].SaveDataToWriter( writer );
+            writer.Write( learnRateTprev.Length );
+            for ( int pos = 0; pos < learnRateTprev.Length; pos++ )
+                learnRateTprev[ pos ].SaveDataToWriter( writer );
 
         }   // end: SaveData
 
@@ -514,8 +520,8 @@ namespace MatrixFFN
             dNetOutput = new DataNet( reader );
             dNetInput = new DataNet( reader );
             epochsNumber = reader.ReadInt64( );
-            errorMedian = reader.ReadInt64( );
-            errorSum = reader.ReadInt64( );
+            errorMedian = reader.ReadDouble( );
+            errorSum = reader.ReadDouble( );
             tempInt = reader.ReadInt32( );
             weights = new Matrix[ tempInt ];
             for ( int pos = 0; pos < weights.Length; pos++ )
@@ -573,6 +579,14 @@ namespace MatrixFFN
             adaptLernRate = reader.ReadBoolean( );
             adaptLernRateOld = reader.ReadDouble( );
             fitText = reader.ReadString( );
+            tempInt = reader.ReadInt32( );
+            weightsLearnrates = new Matrix[ tempInt ];
+            for ( int pos = 0; pos < weightsLearnrates.Length; pos++ )
+                weightsLearnrates[ pos ] = new Matrix( reader );
+            tempInt = reader.ReadInt32( );
+            learnRateTprev = new Matrix[ tempInt ];
+            for ( int pos = 0; pos < learnRateTprev.Length; pos++ )
+                learnRateTprev[ pos ] = new Matrix( reader );
             // end: using
 
         }   // end: LoadData
@@ -859,7 +873,7 @@ namespace MatrixFFN
             stopWatchTrain.Start();
 
             // forward the data into the input layer
-            // netLayers[ 0 ] = (Matrix)localNetLayers0[ sampleN ];
+            netLayers[ 0 ] = (Matrix)localNetLayers0[ sampleN ];
             // no clone needed for the speed
             Matrix.Transpose( localNetLayers0[ sampleN ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
@@ -958,7 +972,7 @@ namespace MatrixFFN
                     drawPool.Add(drawPoolIndex);
 
                 }
-                for (int drawPoolIndex = 0; drawPoolIndex < drawPool.Count; drawPoolIndex++)
+                for (int drawPoolIndex = 0; drawPoolIndex < inputArrayField.Length; drawPoolIndex++)
                 {
                     int pos = zufall.Next(0, drawPool.Count);
                     int sampleN = drawPool[pos];
@@ -1028,7 +1042,7 @@ namespace MatrixFFN
                     drawPool.Add( drawPoolIndex );
 
                 }
-                for ( int drawPoolIndex = 0; drawPoolIndex < drawPool.Count; 
+                for ( int drawPoolIndex = 0; drawPoolIndex < localInputArrayField.Length; 
                         drawPoolIndex++ )
                 {
                     int pos = zufall.Next(0, drawPool.Count);
@@ -1072,18 +1086,18 @@ namespace MatrixFFN
                 double[][] dataOutputArray)
         {
             bool okData = true;
-            foreach ( double[] inputArray in dataInputArray )
-                okData &= ( inputArray.Length == layersTopic[ 0 ] );
-            foreach ( double[] outputArray in dataOutputArray )
-                okData &= ( outputArray.Length == layersTopic[ layersNo - 1 ] );
-            if ( !okData )
+            foreach (double[] inputArray in dataInputArray)
+                okData &= (inputArray.Length == layersTopic[0]);
+            foreach (double[] outputArray in dataOutputArray)
+                okData &= (outputArray.Length == layersTopic[layersNo - 1]);
+            if (!okData)
                 throw new ArgumentException(
                     "FFN.DataNetInit: data has to fit to the network layers, Abort!",
                         "( 'any' ( inputArray.Length != layersTopic[ 0 ] )" +
-                        "\r\n|| 'any' ( outputArray.Length != layersTopic[ layersNo -1 ] ) )" );
+                        "\r\n|| 'any' ( outputArray.Length != layersTopic[ layersNo -1 ] ) )");
 
-            learnRateT[ 0] = dNetInput.DataNetInit( dataInputArray );
-            learnRateT[(layersNo - 1)] = dNetOutput.DataNetInit( dataOutputArray );
+            learnRateT[ 0 ].MultiplySameSize( dNetInput.DataNetInit( dataInputArray ) );
+            learnRateT[ ( layersNo - 1 ) ].MultiplySameSize( dNetOutput.DataNetInit( dataOutputArray ) );
 
             // learning values field is written for the speed
             for (int pos = 0; pos < (learnRateT.Length - 1); pos++)

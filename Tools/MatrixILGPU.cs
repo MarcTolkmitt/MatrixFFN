@@ -54,9 +54,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 02.10.24
+        /// last edit: 15.12.26
         /// </summary>
-        public Version version = new("1.0.7");
+        public Version version = new("1.1.1");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -1509,7 +1509,7 @@ namespace MatrixFFN.Tools
             )
         {
             // relational side's length must be given
-            
+            target[ index.X, index.Y ] = 0;
             for ( int zeiger = 0; zeiger < kante; zeiger++ )
             {
                 target[ index.X, index.Y ] +=
@@ -1785,14 +1785,11 @@ namespace MatrixFFN.Tools
         public double MS_Sum( )
         {
             double sum = 0;
+            SynchronizeCPU();
+            for ( int posX = 0; posX < sizeX; posX++ )
+                for ( int posY = 0; posY < sizeY; posY++ )
+                    sum += data[ posX, posY ] * data[ posX, posY ];
 
-            actionMeanSquare_any(
-                dataIl.Extent.ToIntIndex(),
-                dataIl,
-                sum );
-            accelerator.Synchronize();
-
-            double sqrtsum = Math.Sqrt(sum);
             return ( sum );
 
         }   // end: MS_Sum

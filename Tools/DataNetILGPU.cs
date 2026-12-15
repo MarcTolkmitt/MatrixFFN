@@ -32,9 +32,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 06.07.2023
-        /// last edit: 06.12.26
+        /// last edit: 15.12.26
         /// </summary>
-        public Version version = new("1.1.0");
+        public Version version = new("1.2.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -107,6 +107,10 @@ namespace MatrixFFN.Tools
 
                 double tempMin = ( from feld in dataArray select feld[ feature ] ).Min();
                 double tempMax = ( from feld in dataArray select feld[ feature ] ).Max();
+                if ( tempMax == tempMin )
+                    throw new ArgumentException(
+                        $"DataNetILGPU.DataNetInit: feature {feature} of the '{name}' has only one value ( {tempMin} ), Abort!",
+                        "( tempMax == tempMin )" );
                 double tempAbstand = (from feld1 in dataArray
                                       from feld2 in dataArray
                                       where Math.Abs(feld1[feature] - feld2[feature] ) > 0.0
