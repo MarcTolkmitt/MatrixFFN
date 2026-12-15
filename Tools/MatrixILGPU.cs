@@ -56,7 +56,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 15.12.26
         /// </summary>
-        public Version version = new("1.1.1");
+        public Version version = new("1.1.2");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -70,6 +70,12 @@ namespace MatrixFFN.Tools
         /// ILGPU: working process on the device, lifetime is given from the 'Device' ( 'GarbageCollector' )
         /// </summary>
         Accelerator accelerator;
+        /// <summary>
+        /// ILGPU: one 'Context', 'Device' and 'Accelerator' shared by all instances ( 15.12.26 )
+        /// </summary>
+        static Context? sharedContext;
+        static Device? sharedDevice;
+        static Accelerator? sharedAccelerator;
 
         /// <summary>
         /// data of the matrix
@@ -191,9 +197,9 @@ namespace MatrixFFN.Tools
         public MatrixILGPU( )
         {
             // ILGPU: starting the engine
-            context = Context.CreateDefault();
-            device = context.GetPreferredDevice( false );
-            accelerator = device.CreateAccelerator( context );
+            context = sharedContext ??= Context.CreateDefault();
+            device = sharedDevice ??= context.GetPreferredDevice( false );
+            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             // minimal matrix [ 1 x 1 ]
             sizeX = 1;
@@ -305,9 +311,9 @@ namespace MatrixFFN.Tools
         public MatrixILGPU( int inX, int inY, double min, double max )
         {
             // ILGPU: starting the engine
-            context = Context.CreateDefault();
-            device = context.GetPreferredDevice( false );
-            accelerator = device.CreateAccelerator( context );
+            context = sharedContext ??= Context.CreateDefault();
+            device = sharedDevice ??= context.GetPreferredDevice( false );
+            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             Random zufall = new();
 
@@ -427,9 +433,9 @@ namespace MatrixFFN.Tools
         public MatrixILGPU( int inX, int inY, double val = 0 )
         {
             // ILGPU: starting the engine
-            context = Context.CreateDefault();
-            device = context.GetPreferredDevice( false );
-            accelerator = device.CreateAccelerator( context );
+            context = sharedContext ??= Context.CreateDefault();
+            device = sharedDevice ??= context.GetPreferredDevice( false );
+            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             sizeX = inX;
             sizeY = inY;
@@ -545,9 +551,9 @@ namespace MatrixFFN.Tools
         public MatrixILGPU( BinaryReader reader )
         {
             // ILGPU: starting the engine
-            context = Context.CreateDefault();
-            device = context.GetPreferredDevice( false );
-            accelerator = device.CreateAccelerator( context );
+            context = sharedContext ??= Context.CreateDefault();
+            device = sharedDevice ??= context.GetPreferredDevice( false );
+            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             sizeX = 1;
             sizeY = 1;
