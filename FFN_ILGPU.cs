@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 15.12.26
         /// </summary> 
-        public Version version = new("1.2.11");
+        public Version version = new("1.2.12");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -378,7 +378,8 @@ namespace MatrixFFN
             fileName = name;
             if ( epochsNumber == 0 )
                 return;
-            using var writer = new BinaryWriter( File.Create( fileName ) );
+            string tempName = fileName + ".tmp";   // the old file stays until the new one is complete
+            using var writer = new BinaryWriter( File.Create( tempName ) );
             writer.Write( biasT.Length );
             for ( int pos = 0; pos < biasT.Length; pos++ )
                 biasT[ pos ].SaveDataToWriter( writer );
@@ -441,6 +442,8 @@ namespace MatrixFFN
             writer.Write( learnRateTprev.Length );
             for ( int pos = 0; pos < learnRateTprev.Length; pos++ )
                 learnRateTprev[ pos ].SaveDataToWriter( writer );
+            writer.Close( );
+            File.Move( tempName, fileName, true );
 
         }   // end: SaveData
 
