@@ -45,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 11.10.24
+        /// last edit: 15.12.26
         /// </summary>
-        public Version version = new("1.0.17");
+        public Version version = new("1.1.5");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -298,6 +298,41 @@ namespace MatrixFFN
         }   // end: EnableUiTrainPred
 
         /// <summary>
+        /// Used to disable the whole UI during the automatic training.
+        /// Only the stop button stays usable.
+        /// </summary>
+        public void DisableUiAutomatic( )
+        {
+            _buttonLoad.IsEnabled = false;
+            _buttonLoadOf.IsEnabled = false;
+            _buttonSave.IsEnabled = false;
+            _buttonSaveAs.IsEnabled = false;
+            _textBoxNetLayers.IsEnabled = false;
+            _buttonInit.IsEnabled = false;
+            DisableUiDataset( );
+            DisableUiTrainPred( );
+            _buttonAutomatikTrainingStop.IsEnabled = true;
+
+        }   // end: DisableUiAutomatic
+
+        /// <summary>
+        /// Used to enable the UI again after the automatic training.
+        /// </summary>
+        public void EnableUiAutomatic( )
+        {
+            _buttonLoad.IsEnabled = true;
+            _buttonLoadOf.IsEnabled = true;
+            _buttonSave.IsEnabled = true;
+            _buttonSaveAs.IsEnabled = true;
+            _textBoxNetLayers.IsEnabled = true;
+            _buttonInit.IsEnabled = ( _topicCheck.IsChecked == true );
+            EnableUiDataset( );
+            EnableUiTrainPred( );
+            _buttonAutomatikTrainingStop.IsEnabled = false;
+
+        }   // end: EnableUiAutomatic
+
+        /// <summary>
         /// Shows the two lines in the chart windows. Usually done
         /// after 'Predict' ( called from it ).
         /// </summary>
@@ -433,6 +468,12 @@ namespace MatrixFFN
                 // loading the old network is not destroying the local data
                 if ( datasetChoice == 2 )
                     network.Fit_LocalData( textBoxInputEpochs );
+                if ( !isAutomatic )
+                {   // stop was pressed: the interrupted generation is dropped
+                    network.LoadData( network.fileName );
+                    ForwardUiPredictNow();
+                    break;
+                }
                 if ( errorNow <= network.listErrorAmount.Last() )
                     network.LoadData( network.fileName );
                 else
@@ -927,12 +968,29 @@ namespace MatrixFFN
                     {
                         ForwardUiStatusCheckStart( 
                             $"automatic 'Train' over {textBoxInputEpochs} epochs: start..." );
-                        while ( isAutomatic )
-                            AutomaticLoop();
-                        ForwardUiStatusCheckDone(
-                            $"automatic 'Train' over {textBoxInputEpochs} epochs: done" );
+                        string doneText = $"automatic 'Train' over {textBoxInputEpochs} epochs: done";
+                        try
+                        {
+                            while ( isAutomatic )
+                                AutomaticLoop();
+
+                        }
+                        catch ( Exception ex )
+                        {   // an error ends the automatic training
+                            isAutomatic = false;
+                            doneText = $"automatic 'Train' aborted: {ex.Message}";
+
+                        }
+                        finally
+                        {   // the UI comes back in any case
+                            Dispatcher.Invoke( EnableUiAutomatic );
+
+                        }
+                        ForwardUiStatusCheckDone( doneText );
 
                     } );
+                autoLoopTask.Start( );
+                DisableUiAutomatic( );
 
             }
             else
@@ -980,20 +1038,40 @@ namespace MatrixFFN
             networkOK &= ( _initCheck.IsChecked == true );
             // status has to be OK
             int datasetChoice = GetStatusDatasetCheck();
+            if ( networkOK )
+            {   // the UI is locked during the training like in the automatic training
+                DisableUiAutomatic( );
+                _buttonAutomatikTrainingStop.IsEnabled = false;
+
+            }
             Thread workIt = new Thread( ( ) =>
             {
                 if ( networkOK )
                 {
-                    ForwardUiStatusCheckStart( $"Train for {textBoxInputEpochs} epochs: start..." );
-                    string fitText = "";
-                    if ( datasetChoice == 1 )
-                        fitText = network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
-                    if ( datasetChoice == 2 )
-                        fitText = network.Fit_LocalData( textBoxInputEpochs );
-                    network.SaveData( network.fileName );
-                    ForwardUiShowText( fitText );
-                    _ButtonPredict_Click( sender, e );
-                    ForwardUiStatusCheckDone( $"Train for {textBoxInputEpochs} epochs: done" );
+                    try
+                    {
+                        ForwardUiStatusCheckStart( $"Train for {textBoxInputEpochs} epochs: start..." );
+                        string fitText = "";
+                        if ( datasetChoice == 1 )
+                            fitText = network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
+                        if ( datasetChoice == 2 )
+                            fitText = network.Fit_LocalData( textBoxInputEpochs );
+                        network.SaveData( network.fileName );
+                        ForwardUiShowText( fitText );
+                        ForwardUiPredictNow( );
+                        ForwardUiStatusCheckDone( $"Train for {textBoxInputEpochs} epochs: done" );
+
+                    }
+                    catch ( Exception ex )
+                    {   // an error ends the training
+                        ForwardUiStatusCheckDone( $"Train aborted: {ex.Message}" );
+
+                    }
+                    finally
+                    {   // the UI comes back in any case
+                        Dispatcher.Invoke( EnableUiAutomatic );
+
+                    }
 
                 }
 
@@ -1166,6 +1244,7 @@ namespace MatrixFFN
         {
             initCheck = true;
             EnableUiDataset();
+            EnableUiTrainPred();
 
         }   // end: _InitCheck_Checked
 
