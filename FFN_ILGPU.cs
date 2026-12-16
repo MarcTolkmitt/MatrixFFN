@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 16.12.26
         /// </summary> 
-        public Version version = new("1.3.1");
+        public Version version = new("1.3.2");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -498,6 +498,10 @@ namespace MatrixFFN
         /// <param name="name">filename</param>
         public void LoadData( string name )
         {
+            // a broken or old file throws here, before the network is changed
+            // ( the constructor 'FFN_ILGPU( string )' has 'layersNo' 1 and reads only once )
+            if ( layersNo > 1 )
+                _ = new FFN_ILGPU( name );
             if ( !name.Equals( fileName ) )
                 fileName = name;
 
