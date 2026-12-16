@@ -41,9 +41,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 15.12.26
+        /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("1.2.9");
+        public Version version = new("1.3.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -502,6 +502,10 @@ namespace MatrixFFN
         /// <param name="name">filename</param>
         public void LoadData(string name)
         {
+            // a broken or old file throws here, before the network is changed
+            // ( the constructor 'FFN( string )' has 'layersNo' 1 and reads only once )
+            if ( layersNo > 1 )
+                _ = new FFN( name );
             if (!name.Equals(fileName))
                 fileName = name;
 

@@ -47,7 +47,7 @@ namespace MatrixFFN
         /// created on: 08.07.2023
         /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("1.2.1");
+        public Version version = new("1.2.2");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -559,7 +559,17 @@ namespace MatrixFFN
             SetLabelFileName();
             if ( File.Exists( network.fileName ) )
             {
-                network.LoadData( network.fileName );
+                try
+                {
+                    network.LoadData( network.fileName );
+
+                }
+                catch ( Exception ex )
+                {   // a broken or old file: the network stays as it was
+                    ForwardUiStatusCheckStart( $"loading aborted: {ex.Message}" );   // red like at the start
+                    return;
+
+                }   // end: a broken or old file
                 epochsTotal = network.epochsNumber;
                 // show the loaded data
                 canvasTopicWindow_NetLayers.workingTopic = network.workingTopic;
@@ -595,9 +605,22 @@ namespace MatrixFFN
             if ( result == true )
             {
                 // Open document
+                string oldFileName = network.fileName;
                 network.fileName = dialog.FileName;
                 SetLabelFileName();
-                network.LoadData( network.fileName );
+                try
+                {
+                    network.LoadData( network.fileName );
+
+                }
+                catch ( Exception ex )
+                {   // a broken or old file: the network and its filename stay as they were
+                    network.fileName = oldFileName;
+                    SetLabelFileName();
+                    ForwardUiStatusCheckStart( $"loading aborted: {ex.Message}" );   // red like at the start
+                    return;
+
+                }   // end: a broken or old file
                 epochsTotal = network.epochsNumber;
                 // show the loaded data
                 canvasTopicWindow_NetLayers.workingTopic = network.workingTopic;
