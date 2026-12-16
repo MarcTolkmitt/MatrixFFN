@@ -45,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 15.12.26
+        /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("1.1.9");
+        public Version version = new("1.2.0");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -983,6 +983,7 @@ namespace MatrixFFN
                         ForwardUiStatusCheckStart( 
                             $"automatic 'Train' over {textBoxInputEpochs} epochs: start..." );
                         string doneText = $"automatic 'Train' over {textBoxInputEpochs} epochs: done";
+                        bool aborted = false;
                         try
                         {
                             while ( isAutomatic )
@@ -992,6 +993,7 @@ namespace MatrixFFN
                         catch ( Exception ex )
                         {   // an error ends the automatic training
                             isAutomatic = false;
+                            aborted = true;
                             doneText = $"automatic 'Train' aborted: {ex.Message}";
 
                         }
@@ -1000,7 +1002,10 @@ namespace MatrixFFN
                             Dispatcher.Invoke( EnableUiAutomatic );
 
                         }
-                        ForwardUiStatusCheckDone( doneText );
+                        if ( aborted )
+                            ForwardUiStatusCheckStart( doneText );   // red like at the start
+                        else
+                            ForwardUiStatusCheckDone( doneText );
 
                     } );
                 autoLoopTask.Start( );
@@ -1079,7 +1084,7 @@ namespace MatrixFFN
                     }
                     catch ( Exception ex )
                     {   // an error ends the training
-                        ForwardUiStatusCheckDone( $"Train aborted: {ex.Message}" );
+                        ForwardUiStatusCheckStart( $"Train aborted: {ex.Message}" );   // red like at the start
 
                     }
                     finally

@@ -1,3 +1,4 @@
+// AssemblyInfo.cs 0.1
 using System.Windows;
 
 [assembly: ThemeInfo(
