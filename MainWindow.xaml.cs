@@ -32,9 +32,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 01.12.26
-        /// last edit: 01.12.26
+        /// last edit: 16.12.26
         /// </summary>
-        Version version = new( "0.1" );
+        Version version = new( "0.2.0" );
         /// <summary>
         /// the example: dataset and network
         /// </summary>
@@ -43,6 +43,10 @@ namespace MatrixFFN
         /// the big network window, created on the first use
         /// </summary>
         FFN_Window? networkWindow;
+        /// <summary>
+        /// the same window with 'FFN_ILGPU', created on the first use
+        /// </summary>
+        FFN_ILGPU_Window? networkWindowILGPU;
 
         /// <summary>
         /// standard constructor
@@ -73,6 +77,13 @@ namespace MatrixFFN
                 networkWindow.isNowToEnd = true;
                 networkWindow.Close( );
                 networkWindow = null;
+
+            }   // end: otherwise it would only hide
+            if ( networkWindowILGPU != null )
+            {   // otherwise it would only hide
+                networkWindowILGPU.isNowToEnd = true;
+                networkWindowILGPU.Close( );
+                networkWindowILGPU = null;
 
             }   // end: otherwise it would only hide
 
@@ -219,6 +230,28 @@ namespace MatrixFFN
             }
 
         }   // end: MenuWindow_Click
+
+        /// <summary>
+        /// handler function -> MenuItem: opens the network window with 'FFN_ILGPU'
+        /// </summary>
+        /// <param name="sender">triggering UI-element</param>
+        /// <param name="e">send parameter from it</param>
+        private void MenuWindowILGPU_Click( object sender, RoutedEventArgs e )
+        {
+            try
+            {
+                networkWindowILGPU ??= new FFN_ILGPU_Window { Owner = this };
+                networkWindowILGPU.Show( );
+                networkWindowILGPU.Activate( );
+
+            }
+            catch ( Exception ex )
+            {
+                Display( $"Error: {ex.Message}" );
+
+            }
+
+        }   // end: MenuWindowILGPU_Click
 
 
         // ---------------------------------------------     helper functions

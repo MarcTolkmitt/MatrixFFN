@@ -38,9 +38,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 12.09.2024
-        /// last edit: 15.12.26
+        /// last edit: 16.12.26
         /// </summary> 
-        public Version version = new("1.2.12");
+        public Version version = new("1.3.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -1141,7 +1141,8 @@ namespace MatrixFFN
         /// <param name="useHeaders">using a header line of cells?</param>
         /// <param name="noOfInputs">optional you give it manually</param>
         /// <param name="noOfOutputs">optional you give it manually</param>
-        public void LoadDataFromExcel( string fileName,
+        /// <returns>success of operation</returns>
+        public bool LoadDataFromExcel( string fileName,
             int sheetNumber = 0, bool useHeaders = true,
             int noOfInputs = 0, int noOfOutputs = 0 )
         {
@@ -1149,6 +1150,15 @@ namespace MatrixFFN
                 myData = new ExcelInterop( fileName, true, useHeaders, true );
             else
                 myData = new ExcelInterop( "", false, useHeaders, true );
+            if ( !myData.workbookOpen )
+            {   // same as 'FFN': the dialog was canceled
+                myData.ExcelInteropQuit( );
+                System.Windows.MessageBox.Show( "dialog not successful...",
+                    "Maybe because of cancel",
+                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning );
+                return ( false );
+
+            }   // end: same as 'FFN': the dialog was canceled
             string[] headers;
             List<double[]> dataList;
             try
@@ -1197,6 +1207,8 @@ namespace MatrixFFN
                     ref localOutputArrayField[ row ] );
             localIns = ins;
             localOuts = outs;
+
+            return ( true );
 
         }   // end: LoadDataFromExcel
 
