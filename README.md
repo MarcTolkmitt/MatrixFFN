@@ -87,9 +87,97 @@ There is a demo programm for the whole class library. Go to https://github.com/M
 
 First working versions will be there from 04.10.24 - please be patient.
 
+**Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo programm ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
+
 ### <u>4.Donations</u>
 
 You can if you want donate to me. I always can use it, thank you.
 
 https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
+
+### <u>5.Appendix: tests and test history</u>
+
+State: package 1.4.6, classes `FFN` 1.2.9, `FFN_ILGPU` 1.3.1, `FFN_Window` 1.2.1, `FFN_ILGPU_Window` 0.2.2. All tests below were run between 15.12.2026 and 16.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+
+**Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU.
+
+#### Regression: does 'FFN_ILGPU' calculate like 'FFN'?
+
+| Test | Why | Result |
+|-|-|-|
+| one start network, loaded by both, then 200 epochs `Train` in a fixed order ( 2-4-1 and 2-10-8-1 ) | 'FFN' is the reference, 'FFN_ILGPU' is its twin | bit-identical: error per pattern, error sums, `Predict` of all 21 points, weights, learning rates |
+| network saved by 'FFN_ILGPU', loaded by 'FFN' | same file format for both | same prediction |
+| `Predict_LocalData`, `ToString`, `Print`, `ArrayToString` ( new in 'FFN_ILGPU' 1.3.1, copied from 'FFN' ) | the twin should offer the same functions | same values and texts as 'FFN', same exceptions for a wrong index and a wrong input width |
+| counter-check: 'FFN_ILGPU' trains one pattern more | the comparison must see a difference | difference of the prediction 2.5e-3 ( 2-4-1 ) and 0.2 ( 2-10-8-1 ) |
+
+#### Correct learning ( found and corrected )
+
+| Finding | Measured before | After the correction |
+|-|-|-|
+| `Fit` / `Fit_LocalData` trained only half of the patterns per epoch ( loop up to `drawPool.Count` while removing from it ) | 11 of 21 calls of `Train` per epoch | 21 of 21 |
+| `Train_LocalData` never set the input layer | weights of the first layer changed by exactly 0 | they learn ( change 0.07 - 0.24 ) |
+| 'FFN_ILGPU': data check with `!=` instead of `==` | `Fit`, `Fit_LocalData`, `DataNetInit` threw on fitting data | they run |
+| 'FFN_ILGPU.Predict' added `biasT[ pos ]` instead of `biasT[ pos + 1 ]` | other values than 'FFN' | like 'FFN' |
+| 'MatrixILGPU.Multiply' added into the target instead of setting it | 2x2 ones twice into one target: 2, then 4 | 2 and 2; 'FFN_ILGPU' learns bit-identical to 'FFN' |
+| 'MatrixILGPU.MS_Sum' returned always 0 | always 0 ( read in the code, not measured ) | correct sum ( measured ) |
+| `SetLearningRate` threw on every network with a layer wider than 1 | `ArgumentException` "incompatible sizes" | old factor removed, new one set; `Fit` runs afterwards |
+| `DataNetInit` with a constant feature | `InvalidOperationException` "Sequence contains no elements" | `ArgumentException` naming feature and layer |
+
+#### Safety of the data
+
+| Test | Before | After |
+|-|-|-|
+| save and load ( `errorMedian`, `errorSum` written as `double`, read as `Int64` ) | errorMedian 0.309 became 4.6e18 | equal |
+| `learnRateTprev` and `weightsLearnrates` were not saved | `Fit` after loading threw `IndexOutOfRangeException` | saved and loaded, values bit-identical |
+| saving a small network over the file of a big one | the rest of the old network stayed at the end of the file | file holds only the new network |
+| process ends in the middle of saving ( 20 tries 'FFN', 10 tries 'FFN_ILGPU' ) | 20 of 20 resp. 8 of 10 files broken | all files loadable ( written to `<name>.tmp` first, then moved ) |
+
+**Change of behaviour:** network files saved before 15.12.2026 ( 'FFN' 1.2.4 or older ) can not be loaded any more ( `EndOfStreamException` ), because the learning rates are now part of the file. Train these networks again.
+
+#### Speed and resources of 'MatrixILGPU'
+
+Every 'MatrixILGPU' created its own ILGPU context and accelerator. Now all instances share one ( measured on the CPU accelerator ):
+
+| Case | Before | After |
+|-|-|-|
+| 100 matrices | 9,327 ms, 1,945 threads | 9 ms, 43 threads |
+| 'FFN_ILGPU' 2-4-1, 1 epoch `Fit` | 31.7 s, up to 14,493 threads, 1.6 GB | 0.11 s, 43 threads, 92 MB |
+| calculation | - | bit-identical |
+
+#### The windows ( 'FFN_Window', the same code in 'FFN_ILGPU_Window' )
+
+| Test | Before | After |
+|-|-|-|
+| "automatic training" | the thread was never started | runs, a second click or "stop" ends it, the aborted generation is dropped |
+| buttons during "train" and "automatic training" | free; a click ended the programm | locked, only "stop" is free |
+| an error in the thread ( network file locked ) | end of the programm resp. the window stayed locked | message in the status bar, red, buttons back |
+| loading a dataset after a failed try | all buttons stayed locked | "train", "predict" free |
+| empty or wrong input in the fields epochs, input #, output # | end of the programm | the last valid value stays |
+| "automatic training" without dataset | it ran in circles without training | does not start, like "train" |
+| closing the main window during the automatic training ( 40 tries ) | - | no crash, network file loadable |
+
+The status bar shows the epochs of the file version and the total epochs side by side. The build has 0 warnings.
+
+#### Not covered
+
+- A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card yet.
+- `Fit` with its random order and `Fit_LocalData` in the comparison.
+- Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
+- A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that.
+
+#### Test history
+
+| Date | Commit | What |
+|-|-|-|
+| 15.12.2026 | `ef81f58` | learning loop, data checks and `Predict` of 'FFN_ILGPU', `Multiply` and `MS_Sum`, saving and loading, constant feature |
+| 15.12.2026 | `1a1fc09` | `SetLearningRate` in both networks |
+| 15.12.2026 | `6e02b22` | automatic training starts, "stop", locked buttons, errors in the thread |
+| 15.12.2026 | `f9688c8` | loading gives the buttons free, start network 2,2,1, display of the epochs, input fields |
+| 15.12.2026 | `feb0ba2` | saving via a temporary file |
+| 15.12.2026 | `ba7bff0` | one shared ILGPU context |
+| 16.12.2026 | `6d7fda1` | 'FFN_ILGPU_Window' and its menu item |
+| 16.12.2026 | `e5cdd15` | an abort shows red in the status bar |
+| 16.12.2026 | `9936be4` | automatic training checks like "train", build without warnings |
+| 16.12.2026 | `9ab8b55` | comparison 'FFN' against 'FFN_ILGPU': bit-identical |
+| 16.12.2026 | `6496fc0` | `Predict_LocalData`, `ToString`, `Print`, `ArrayToString` in 'FFN_ILGPU' |
 
