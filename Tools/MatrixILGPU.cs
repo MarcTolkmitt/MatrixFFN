@@ -54,9 +54,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 15.12.26
+        /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("1.1.2");
+        public Version version = new("1.2.9");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -308,8 +308,14 @@ namespace MatrixFFN.Tools
         /// <param name="inY">Y-size of the 'MatrixILGPU'</param>
         /// <param name="min">lower threshold for the random numbers</param>
         /// <param name="max">upper threshold for the random numbers</param>
-        public MatrixILGPU( int inX, int inY, double min, double max )
+        public MatrixILGPU( int inX, int inY, double min = -1, double max = 1 )
         {
+            // ILGPU ends the whole process with an X-size 0 ( 'Environment.FailFast' ), so check first
+            // ( Y-size 0 works and is used as placeholder, e.g. 'FFN_ILGPU( string name )' )
+            if ( ( inX < 1 ) || ( inY < 0 ) )
+                throw new ArgumentException(
+                    $"MatrixILGPU: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
+                    "( ( inX < 1 ) || ( inY < 0 ) )" );
             // ILGPU: starting the engine
             context = sharedContext ??= Context.CreateDefault();
             device = sharedDevice ??= context.GetPreferredDevice( false );
@@ -430,8 +436,14 @@ namespace MatrixFFN.Tools
         /// <param name="inX">X-size of the 'MatrixILGPU'</param>
         /// <param name="inY">Y-size of the 'MatrixILGPU'</param>
         /// <param name="val">your element value</param>
-        public MatrixILGPU( int inX, int inY, double val = 0 )
+        public MatrixILGPU( int inX, int inY, double val )
         {
+            // ILGPU ends the whole process with an X-size 0 ( 'Environment.FailFast' ), so check first
+            // ( Y-size 0 works and is used as placeholder, e.g. 'FFN_ILGPU( string name )' )
+            if ( ( inX < 1 ) || ( inY < 0 ) )
+                throw new ArgumentException(
+                    $"MatrixILGPU: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
+                    "( ( inX < 1 ) || ( inY < 0 ) )" );
             // ILGPU: starting the engine
             context = sharedContext ??= Context.CreateDefault();
             device = sharedDevice ??= context.GetPreferredDevice( false );
@@ -657,6 +669,23 @@ namespace MatrixFFN.Tools
         // -------------------------------------        output functions
 
         /// <summary>
+        /// Delivers a copy of the 'MatrixILGPU' with its own data
+        /// on the CPU and on the GPU ( deep copy ).
+        /// </summary>
+        /// <returns>the new 'MatrixILGPU'</returns>
+        public MatrixILGPU Clone( )
+        {
+            SynchronizeCPU( );
+            MatrixILGPU temp = new( sizeX, sizeY, 0 );
+            Array.Copy( data, temp.data, data.Length );
+            temp.dataIl.CopyFromCPU( temp.data );
+            temp.fileName = fileName;
+
+            return ( temp );
+
+        }   // end: Clone
+
+        /// <summary>
         /// standard output of the 'MatrixILGPU'.
         /// </summary>
         /// <returns>string representation of the 'MatrixILGPU'</returns>
@@ -738,7 +767,7 @@ namespace MatrixFFN.Tools
         /// <returns>result 'MatrixILGPU'</returns>
         public static MatrixILGPU AddScalar( MatrixILGPU matrix, double value )
         {
-            MatrixILGPU temp = new( matrix.sizeX, matrix.sizeY );
+            MatrixILGPU temp = new( matrix.sizeX, matrix.sizeY, 0 );
 
             matrix.actionAddScalar_static(
                 matrix.dataIl.Extent.ToIntIndex(),
@@ -935,6 +964,18 @@ namespace MatrixFFN.Tools
 
         }   // end: AddMatrix_target
 
+        /// <summary>
+        /// Same as 'AddMatrix_target', with the name of 'Matrix.AddMatrix( m1, m2, target )'.
+        /// </summary>
+        /// <param name="m1">'MatrixILGPU' 1</param>
+        /// <param name="m2">'MatrixILGPU' 2</param>
+        /// <param name="target">target 'MatrixILGPU'</param>
+        public static void AddMatrix( MatrixILGPU m1, MatrixILGPU m2, MatrixILGPU target )
+        {
+            AddMatrix_target( m1, m2, target );
+
+        }   // end: AddMatrix
+
         // ------------------------------------------------        the SUBTRACTS
 
         /// <summary>
@@ -968,7 +1009,7 @@ namespace MatrixFFN.Tools
         /// <returns>result 'MatrixILGPU'</returns>
         public static MatrixILGPU SubtractScalar( MatrixILGPU matrix, double value )
         {
-            MatrixILGPU temp = new( matrix.sizeX, matrix.sizeY );
+            MatrixILGPU temp = new( matrix.sizeX, matrix.sizeY, 0 );
 
             matrix.actionAddScalar_static(
                 matrix.dataIl.Extent.ToIntIndex(),
@@ -1072,7 +1113,7 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU.SubtractMatrix: different sizes of the matrices, Abort!",
                         "shape( m1 ) != shape( m2 )" );
 
-            MatrixILGPU temp = new( m1.sizeX, m1.sizeY );
+            MatrixILGPU temp = new( m1.sizeX, m1.sizeY, 0 );
 
             m1.actionSubtractMatrix_static(
                 m1.dataIl.Extent.ToIntIndex(),
@@ -1174,13 +1215,15 @@ namespace MatrixFFN.Tools
         /// <returns>result 'MatrixILGPU' [ m.sizeY, m.sizeX ]</returns>
         public static MatrixILGPU Transpose( MatrixILGPU m )
         {
-            MatrixILGPU temp = new( m.sizeY, m.sizeX );
+            MatrixILGPU temp = new( m.sizeY, m.sizeX, 0 );
 
             m.actionTranspose_static(
                 m.dataIl.Extent.ToIntIndex(),
                 m.dataIl,
                 temp.dataIl );
             m.accelerator.Synchronize();
+
+            temp.data = temp.dataIl.GetAsArray2D();
 
             return ( temp );
 
@@ -1204,6 +1247,11 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU.Transpose: incompatible sizes of the two matrices, Abort!",
                     "( ( source.sizeX != target.sizeY )\r\n" +
                     "|| ( source.sizeY != target.sizeX ) )" );
+            // the target would overwrite values that are still needed
+            if ( ReferenceEquals( target, source ) )
+                throw new ArgumentException(
+                    "MatrixILGPU.Transpose: the target must not be the source, Abort!",
+                    "( ReferenceEquals( target, source ) )" );
 
             source.actionTranspose_static(
                 source.dataIl.Extent.ToIntIndex(),
@@ -1556,6 +1604,11 @@ namespace MatrixFFN.Tools
                 throw new ArgumentException(
                     "MatrixILGPU.Multiply: relational side of the three 'MatrixILGPU's must be the same, Abort!",
                         "( m1.sizeX != m2.sizeY ) || ( target.sizeX != m2.sizeX ) || ( target.sizeY != m1.sizeY )" );
+            // the target would overwrite values that are still needed
+            if ( ReferenceEquals( target, m1 ) || ReferenceEquals( target, m2 ) )
+                throw new ArgumentException(
+                    "MatrixILGPU.Multiply: the target must not be one of the inputs, Abort!",
+                    "( ReferenceEquals( target, m1 ) || ReferenceEquals( target, m2 ) )" );
 
             m1.actionMultiply_static(
                 target.dataIl.Extent.ToIntIndex(),
@@ -1796,7 +1849,8 @@ namespace MatrixFFN.Tools
                 for ( int posY = 0; posY < sizeY; posY++ )
                     sum += data[ posX, posY ] * data[ posX, posY ];
 
-            return ( sum );
+            double sqrtSum = Math.Sqrt( sum );
+            return ( sqrtSum );
 
         }   // end: MS_Sum
 
@@ -1830,15 +1884,10 @@ namespace MatrixFFN.Tools
 
         public static double MS_Sum( MatrixILGPU matrixILGPU )
         {
-            double sum = 0;
+            // the kernel can not give back a single value ( 'sum' goes in as a copy ),
+            // so the instance function does the work on the CPU
+            double sum = matrixILGPU.MS_Sum( );
 
-            matrixILGPU.actionMeanSquare_any(
-                matrixILGPU.dataIl.Extent.ToIntIndex(),
-                matrixILGPU.dataIl,
-                sum );
-            matrixILGPU.accelerator.Synchronize();
-
-            sum = Math.Sqrt(sum);
             return ( sum );
 
         }   // end: MS_Sum
@@ -1855,17 +1904,11 @@ namespace MatrixFFN.Tools
         /// </summary>
         /// <param name="matrixILGPU">source 'MatrixILGPU'</param>
         /// <param name="sum">the result</param>
-        public static void MS_Sum( MatrixILGPU matrixILGPU, double sum )
+        public static void MS_Sum( MatrixILGPU matrixILGPU, out double sum )
         {
-            sum = 0;
-
-            matrixILGPU.actionMeanSquare_any(
-                matrixILGPU.dataIl.Extent.ToIntIndex(),
-                matrixILGPU.dataIl,
-                sum );
-            matrixILGPU.accelerator.Synchronize();
-
-            sum = Math.Sqrt(sum);
+            // see above: the instance function does the work on the CPU
+            double tempSum = matrixILGPU.MS_Sum( );
+            sum = tempSum;
 
         }   // end: MS_Sum
 
@@ -1946,6 +1989,8 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU:FromArray -> incompatible size of the target matrix, Abort!",
                     "( doubles.Length != target.sizeX )" );
 
+            // get the newest values from the GPU first, the other columns are written back
+            target.SynchronizeCPU();
             for ( int pos = 0; pos < doubles.Length; pos++ )
                 target.data[ pos, 0 ] = doubles[ pos ];
             target.SynchronizeGPU();
@@ -1988,6 +2033,8 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU:FromArrayTranspose -> incompatible size of the target matrix, Abort!",
                     "( doubles.Length != target.sizeY )" );
 
+            // get the newest values from the GPU first, the other rows are written back
+            target.SynchronizeCPU();
             for ( int pos = 0; pos < doubles.Length; pos++ )
                 target.data[ 0, pos ] = doubles[ pos ];
             target.SynchronizeGPU();
@@ -2069,10 +2116,11 @@ namespace MatrixFFN.Tools
         /// </summary>
         public void SaveMatrixLocal()
         {
-            using var stream = File.Open( fileName, FileMode.Create );
+            string tempName = fileName + ".tmp";   // the old file stays until the new one is complete
+            using var stream = File.Open( tempName, FileMode.Create );
             using ( var writer = new BinaryWriter( stream ) )
                 SaveDataToWriter( writer );
-            stream.Flush( );
+            File.Move( tempName, fileName, true );
 
         }   // end: SaveMatrixLocal
 
@@ -2115,18 +2163,25 @@ namespace MatrixFFN.Tools
         /// <param name="reader">given 'BinaryReader'</param>
         public void LoadDataFromReader( BinaryReader reader )
         {
-            sizeX = reader.ReadInt32();
-            sizeY = reader.ReadInt32();
-            data = new double[ sizeX, sizeY ];
-            for ( int posX = 0; posX < sizeX; posX++ )
+            // first read everything, then replace: a broken file leaves the 'MatrixILGPU' as it was
+            int newSizeX = reader.ReadInt32();
+            int newSizeY = reader.ReadInt32();
+            if ( ( newSizeX < 1 ) || ( newSizeY < 0 ) )
+                throw new InvalidDataException(
+                    $"MatrixILGPU.LoadDataFromReader: X-size must be at least 1, Y-size at least 0 ( read [ {newSizeX}, {newSizeY} ] ), Abort!" );
+            double[,] newData = new double[ newSizeX, newSizeY ];
+            for ( int posX = 0; posX < newSizeX; posX++ )
             {
-                for ( int posY = 0; posY < sizeY; posY++ )
+                for ( int posY = 0; posY < newSizeY; posY++ )
                 {
-                    data[ posX, posY ] = reader.ReadDouble();
+                    newData[ posX, posY ] = reader.ReadDouble();
 
                 }
 
             }
+            sizeX = newSizeX;
+            sizeY = newSizeY;
+            data = newData;
             // allocate the dataobject on the GPU
             dataIl = accelerator.Allocate2DDenseX<double>( new Index2D( sizeX, sizeY ) );
 

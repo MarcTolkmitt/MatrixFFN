@@ -36,9 +36,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 07.07.2023
-        /// last edit: 05.10.24
+        /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("1.1.9");
+        public Version version = new("1.2.5");
 
         /// <summary>
         /// data of the matrix
@@ -82,6 +82,11 @@ namespace MatrixFFN.Tools
         /// <param name="max">upper threshold for the random numbers</param>
         public Matrix(int inX, int inY, double min = -1, double max = 1)
         {
+            // same check as in 'MatrixILGPU' ( Y-size 0 is used as placeholder, e.g. 'FFN( string name )' )
+            if ((inX < 1) || (inY < 0))
+                throw new ArgumentException(
+                    $"Matrix: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
+                    "( (inX < 1) || (inY < 0) )" );
             Random zufall = new();
 
             sizeX = inX;
@@ -109,6 +114,11 @@ namespace MatrixFFN.Tools
         /// <param name="val">your element value</param>
         public Matrix(int inX, int inY, double val)
         {
+            // same check as in 'MatrixILGPU' ( Y-size 0 is used as placeholder, e.g. 'FFN( string name )' )
+            if ((inX < 1) || (inY < 0))
+                throw new ArgumentException(
+                    $"Matrix: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
+                    "( (inX < 1) || (inY < 0) )" );
             sizeX = inX;
             sizeY = inY;
             data = new double[sizeX, sizeY];
@@ -123,6 +133,20 @@ namespace MatrixFFN.Tools
                 }
 
             }
+
+        }   // end: Matrix ( constructor )
+
+        /// <summary>
+        /// copy constructor: a new 'Matrix' with its own data,
+        /// the source stays untouched.
+        /// </summary>
+        /// <param name="source">'Matrix' to copy</param>
+        public Matrix( Matrix source )
+        {
+            sizeX = source.sizeX;
+            sizeY = source.sizeY;
+            data = ( double[ , ] )source.data.Clone( );
+            fileName = source.fileName;
 
         }   // end: Matrix ( constructor )
 
@@ -142,6 +166,16 @@ namespace MatrixFFN.Tools
         }   // end: Matrix ( constructor )
 
         // -------------------------------------        output functions
+
+        /// <summary>
+        /// Delivers a copy of the 'Matrix' with its own data ( deep copy ).
+        /// </summary>
+        /// <returns>the new 'Matrix'</returns>
+        public Matrix Clone( )
+        {
+            return ( new Matrix( this ) );
+
+        }   // end: Clone
 
         /// <summary>
         /// standard output of the 'Matrix'.
@@ -205,7 +239,7 @@ namespace MatrixFFN.Tools
         /// <returns>result 'Matrix'</returns>
         public static Matrix AddScalar(Matrix matrix, double value)
         {
-            Matrix temp = (Matrix)matrix;
+            Matrix temp = matrix.Clone( );
             for (int posX = 0; posX < temp.sizeX; posX++)
             {
                 for (int posY = 0; posY < temp.sizeY; posY++)
@@ -350,7 +384,7 @@ namespace MatrixFFN.Tools
         /// <returns>result 'Matrix'</returns>
         public static Matrix SubtractScalar(Matrix matrix, double value)
         {
-            Matrix temp = (Matrix)matrix;
+            Matrix temp = matrix.Clone( );
             for (int posX = 0; posX < temp.sizeX; posX++)
             {
                 for (int posY = 0; posY < temp.sizeY; posY++)
@@ -404,7 +438,7 @@ namespace MatrixFFN.Tools
         {
             if ((sizeX != m.sizeX) || (sizeY != m.sizeY))
                 throw new ArgumentException(
-                    "Matrix.Add: different sizes of the matrices, Abort!",
+                    "Matrix.SubtractMatrix: different sizes of the matrices, Abort!",
                     "( (sizeX != m.sizeX) || (sizeY != m.sizeY) )" );
 
             for (int posX = 0; posX < sizeX; posX++)
@@ -454,10 +488,10 @@ namespace MatrixFFN.Tools
                 weiter = false;
             if (!weiter)
                 throw new ArgumentException(
-                    "Matrix.SubtractMatrix:  different sizes of the matrices, Abort!",
+                    "Matrix.SubtractMatrix: different sizes of the matrices, Abort!",
                     "( (m1.sizeX != m2.sizeX) || (m1.sizeY != m2.sizeY))\r\n" +
-                    "&& ((m1.sizeX != target.sizeX) || (m1.sizeY != target.sizeY))\r\n" +
-                    "&& ((target.sizeX != m2.sizeX) || (target.sizeY != m2.sizeY))" );
+                    "|| ((m1.sizeX != target.sizeX) || (m1.sizeY != target.sizeY))\r\n" +
+                    "|| ((target.sizeX != m2.sizeX) || (target.sizeY != m2.sizeY))" );
 
             for (int posX = 0; posX < target.sizeX; posX++)
                 for (int posY = 0; posY < target.sizeY; posY++)
@@ -497,6 +531,11 @@ namespace MatrixFFN.Tools
                     "Matrix.Transpose: incompatible sizes of the two matrices, Abort!",
                     "( (source.sizeX != target.sizeY)\r\n" +
                     "|| (source.sizeY != target.sizeX) )" );
+            // the target would overwrite values that are still needed
+            if (ReferenceEquals(target, source))
+                throw new ArgumentException(
+                    "Matrix.Transpose: the target must not be the source, Abort!",
+                    "( ReferenceEquals(target, source) )" );
 
             for (int posX = 0; posX < source.sizeX; posX++)
                 for (int posY = 0; posY < source.sizeY; posY++)
@@ -594,7 +633,7 @@ namespace MatrixFFN.Tools
                     "Matrix.MultiplySameSize: incompatible sizes of the two matrices, Abort!",
                         "( (m1.sizeX != m2.sizeX) || (m1.sizeY != m2.sizeY) )" );
 
-            Matrix target = (Matrix)m1;
+            Matrix target = m1.Clone( );
             for (int posX = 0; posX < target.sizeX; posX++)
                 for (int posY = 0; posY < target.sizeY; posY++)
                     target.data[posX, posY] *= m2.data[posX, posY];
@@ -694,6 +733,11 @@ namespace MatrixFFN.Tools
                     "(m1.sizeX != m2.sizeY)\r\n" +
                     "|| (target.sizeX != m2.sizeX)\r\n" +
                     "|| (target.sizeY != m1.sizeY)" );
+            // the target would overwrite values that are still needed
+            if (ReferenceEquals(target, m1) || ReferenceEquals(target, m2))
+                throw new ArgumentException(
+                    "Matrix.Multiply: the target must not be one of the inputs, Abort!",
+                    "( ReferenceEquals(target, m1) || ReferenceEquals(target, m2) )" );
 
             for (int posX = 0; posX < target.sizeX; posX++)
                 for (int posY = 0; posY < target.sizeY; posY++)
@@ -736,7 +780,7 @@ namespace MatrixFFN.Tools
         /// <returns>the sigmoid result 'Matrix'</returns>
         public static Matrix ToSigmoid(Matrix source)
         {
-            Matrix target = (Matrix)source;
+            Matrix target = source.Clone( );
             for (int posX = 0; posX < target.sizeX; posX++)
                 for (int posY = 0; posY < target.sizeY; posY++)
                 {
@@ -848,8 +892,8 @@ namespace MatrixFFN.Tools
                 for (int posY = 0; posY < sizeY; posY++)
                     sum += data[posX, posY] * data[posX, posY];
 
-            double sqrtsum = Math.Sqrt(sum);
-            return (sum);
+            double sqrtSum = Math.Sqrt(sum);
+            return (sqrtSum);
 
         }   // end: MS_Sum
 
@@ -866,8 +910,8 @@ namespace MatrixFFN.Tools
                 for ( int posY = 0; posY < matrix.sizeY; posY++ )
                     sum += matrix.data[ posX, posY ] * matrix.data[ posX, posY ];
 
-            double sqrtsum = Math.Sqrt(sum);
-            return ( sum );
+            double sqrtSum = Math.Sqrt(sum);
+            return ( sqrtSum );
 
         }   // end: MS_Sum
 
@@ -878,14 +922,14 @@ namespace MatrixFFN.Tools
         /// </summary>
         /// <param name="matrix">source 'Matrix'</param>
         /// <param name="sum">the result</param>
-        public static void MS_Sum( Matrix matrix, double sum )
+        public static void MS_Sum( Matrix matrix, out double sum )
         {
-            sum = 0;
+            double tempSum = 0;
             for ( int posX = 0; posX < matrix.sizeX; posX++ )
                 for ( int posY = 0; posY < matrix.sizeY; posY++ )
-                    sum += matrix.data[ posX, posY ] * matrix.data[ posX, posY ];
+                    tempSum += matrix.data[ posX, posY ] * matrix.data[ posX, posY ];
 
-            sum = Math.Sqrt(sum);
+            sum = Math.Sqrt(tempSum);
 
         }   // end: MS_Sum
 
@@ -960,7 +1004,7 @@ namespace MatrixFFN.Tools
         {
             if (doubles.Length != target.sizeY)
                 throw new ArgumentException(
-                    "Matrix:FromArray -> incompatible size of the target matrix, Abort!",
+                    "Matrix:FromArrayTranspose -> incompatible size of the target matrix, Abort!",
                     "( doubles.Length != target.sizeY )" );
 
             for (int pos = 0; pos < doubles.Length; pos++)
@@ -1038,10 +1082,11 @@ namespace MatrixFFN.Tools
         /// </summary>
         public void SaveMatrixLocal( )
         {
-            using var stream = File.Open( fileName, FileMode.Create );
+            string tempName = fileName + ".tmp";   // the old file stays until the new one is complete
+            using var stream = File.Open( tempName, FileMode.Create );
             using ( var writer = new BinaryWriter( stream ) )
                 SaveDataToWriter( writer );
-            stream.Flush( );
+            File.Move( tempName, fileName, true );
 
         }   // end: SaveMatrixLocal
 
@@ -1082,18 +1127,25 @@ namespace MatrixFFN.Tools
         /// <param name="reader">given 'BinaryReader'</param>
         public void LoadDataFromReader( BinaryReader reader)
         {
-            sizeX = reader.ReadInt32();
-            sizeY = reader.ReadInt32();
-            data = new double[sizeX, sizeY];
-            for (int posX = 0; posX < sizeX; posX++)
+            // first read everything, then replace: a broken file leaves the 'Matrix' as it was
+            int newSizeX = reader.ReadInt32();
+            int newSizeY = reader.ReadInt32();
+            if ((newSizeX < 1) || (newSizeY < 0))
+                throw new InvalidDataException(
+                    $"Matrix.LoadDataFromReader: X-size must be at least 1, Y-size at least 0 ( read [ {newSizeX}, {newSizeY} ] ), Abort!" );
+            double[,] newData = new double[newSizeX, newSizeY];
+            for (int posX = 0; posX < newSizeX; posX++)
             {
-                for (int posY = 0; posY < sizeY; posY++)
+                for (int posY = 0; posY < newSizeY; posY++)
                 {
-                    data[posX, posY] = reader.ReadDouble();
+                    newData[posX, posY] = reader.ReadDouble();
 
                 }
 
             }
+            sizeX = newSizeX;
+            sizeY = newSizeY;
+            data = newData;
 
         }   // end: LoadDataFromReader
 

@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 16.12.26
         /// </summary> 
-        public Version version = new("1.3.2");
+        public Version version = new("1.3.5");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -607,6 +607,10 @@ namespace MatrixFFN
                 throw new ArgumentException(
                     "FFN_ILGPU.NormInputArray: data has to fit to the network layer, Abort!",
                         "( realData.Length != layersTopic[ 0 ] )" );
+            // the normalization is set by the first 'Fit' ( or loaded with the net )
+            if ( dNetInput.data.Count != layersTopic[ 0 ] )
+                throw new InvalidOperationException(
+                    "FFN_ILGPU.NormInputArray: the normalization is not set yet, call 'Fit' first, Abort!" );
 
             double[] doubles = new double[realData.Length];
             for ( int pos = 0; pos < realData.Length; pos++ )
@@ -631,6 +635,10 @@ namespace MatrixFFN
                 throw new ArgumentException(
                     "FFN_ILGPU.NormOutputArray: data has to fit to the network layer, Abort!",
                         "( realData.Length != layersTopic[ layersNo - 1 ] )" );
+            // the normalization is set by the first 'Fit' ( or loaded with the net )
+            if ( dNetOutput.data.Count != layersTopic[ layersNo - 1 ] )
+                throw new InvalidOperationException(
+                    "FFN_ILGPU.NormOutputArray: the normalization is not set yet, call 'Fit' first, Abort!" );
 
             double[] doubles = new double[realData.Length];
             for ( int pos = 0; pos < realData.Length; pos++ )
@@ -655,6 +663,10 @@ namespace MatrixFFN
                 throw new ArgumentException(
                     "FFN_ILGPU.DeNormInputArray: data has to fit to the network layer, Abort!",
                         "( normedData.Length != layersTopic[ 0 ] )" );
+            // the normalization is set by the first 'Fit' ( or loaded with the net )
+            if ( dNetInput.data.Count != layersTopic[ 0 ] )
+                throw new InvalidOperationException(
+                    "FFN_ILGPU.DeNormInputArray: the normalization is not set yet, call 'Fit' first, Abort!" );
 
             double[] doubles = new double[normedData.Length];
             for ( int pos = 0; pos < normedData.Length; pos++ )
@@ -679,6 +691,10 @@ namespace MatrixFFN
                 throw new ArgumentException(
                     "FFN_ILGPU.DeNormOutputArray: data has to fit to the network layer, Abort!",
                         "( normedData.Length != layersTopic[ layersNo - 1 ] )" );
+            // the normalization is set by the first 'Fit' ( or loaded with the net )
+            if ( dNetOutput.data.Count != layersTopic[ layersNo - 1 ] )
+                throw new InvalidOperationException(
+                    "FFN_ILGPU.DeNormOutputArray: the normalization is not set yet, call 'Fit' first, Abort!" );
 
             double[] doubles = new double[normedData.Length];
             for ( int pos = 0; pos < normedData.Length; pos++ )
@@ -955,9 +971,19 @@ namespace MatrixFFN
                 okData &= ( outputArray.Length == layersTopic[ layersNo - 1 ] );
             if ( !okData )
                 throw new ArgumentException(
-                    "FFN_ILGPU.Train: data has to fit to the network layers, Abort!",
+                    "FFN_ILGPU.Fit: data has to fit to the network layers, Abort!",
                         "( 'any' ( inputLayer.Length != layersTopic[ 0 ] )" +
                         "\r\n|| 'any' ( outputLayer.Length != layersTopic[ layersNo -1 ] ) )" );
+            // without data pairs the normalization ( 'DataNetInit' ) and the loop have nothing to work on
+            if ( ( inputArrayField.Length < 1 ) || ( inputArrayField.Length != outputArrayField.Length ) )
+                throw new ArgumentException(
+                    "FFN_ILGPU.Fit: at least one data pair is needed, the same count of inputs and outputs, Abort!",
+                    "( ( inputArrayField.Length < 1 ) || ( inputArrayField.Length != outputArrayField.Length ) )" );
+
+            // 0 epochs would repeat the normalisation and give NaN as error
+            if ( epochsIn < 1 )
+                throw new ArgumentOutOfRangeException( nameof( epochsIn ),
+                    "FFN_ILGPU.Fit: at least 1 epoch is needed, Abort!" );
 
             stopWatchFit.Start();
 
@@ -1029,6 +1055,11 @@ namespace MatrixFFN
                     "FFN_ILGPU.Train_LocalData: data has to fit to the network layers, Abort!",
                         "( 'any' ( localInputArray.Length != layersTopic[ 0 ] )" +
                         "\r\n|| 'any' ( localOutputArray.Length != layersTopic[ layersNo -1 ] ) )" );
+
+            // 0 epochs would repeat the normalisation and give NaN as error
+            if ( epochsIn < 1 )
+                throw new ArgumentOutOfRangeException( nameof( epochsIn ),
+                    "FFN_ILGPU.Fit_LocalData: at least 1 epoch is needed, Abort!" );
 
             stopWatchFit.Start();
             InitLocalData();        // the special call to 'DataNetInit'
@@ -1125,6 +1156,11 @@ namespace MatrixFFN
         /// <param name="target">wanted manual learning value</param>
         public void SetLearningRate( double target )
         {
+
+            // 0, negative or not a number would spoil the learning rates for good
+            if ( !double.IsFinite( target ) || ( target <= 0 ) )
+                throw new ArgumentOutOfRangeException( nameof( target ),
+                    "FFN_ILGPU.SetLearningRate: the value has to be bigger than 0, Abort!" );
 
             if ( adaptLernRate )
             {

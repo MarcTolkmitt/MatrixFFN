@@ -83,9 +83,7 @@ Here you can see the code's beauty. Originally there is a loop used for a positi
 
 ### <u>3.Demo programm</u>
 
-There is a demo programm for the whole class library. Go to https://github.com/MarcTolkmitt/ILGPU-Test. 
-
-First working versions will be there from 04.10.24 - please be patient.
+There is a demo programm for the whole project. 
 
 **Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo programm ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
 
