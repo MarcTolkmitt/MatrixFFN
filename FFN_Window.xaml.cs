@@ -47,7 +47,7 @@ namespace MatrixFFN
         /// created on: 08.07.2023
         /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("1.2.0");
+        public Version version = new("1.2.1");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -132,10 +132,6 @@ namespace MatrixFFN
         /// storage from UI for threads: 'CheckBox' network init
         /// </summary>
         bool initCheck;
-        /// <summary>
-        /// storage from UI for threads: chosen data source
-        /// </summary>
-        int datasetChoice;
 
         /// <summary>
         /// Constructor to init all the components ( UI ).
@@ -972,9 +968,14 @@ namespace MatrixFFN
         /// <param name="e"></param>
         private void _ButtonAutomaticTraining_Click( object sender, RoutedEventArgs e )
         {
-            bool networkOK;
+            bool networkOK = true;
+            // order the 'CheckBox's ( like in '_ButtonTrain_Click' )
+            networkOK &= ( ( _datasetCheckLoad.IsChecked == true )
+                    || ( _datasetCheckParable.IsChecked == true ) );
+            networkOK &= ( _topicCheck.IsChecked == true );
+            networkOK &= ( _initCheck.IsChecked == true );
             // training in intervals ( start/resume for the 'automaticLoopThread' )
-            if ( !isAutomatic )
+            if ( !isAutomatic && networkOK )
             {
                 isAutomatic = true;
                 autoLoopTask = new Task ( 
