@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 16.12.26
         /// </summary> 
-        public Version version = new("1.3.0");
+        public Version version = new("1.3.1");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -366,6 +366,48 @@ namespace MatrixFFN
 
         }   // end: FFN_ILGPU ( constructor )
 
+        // -------------------------------------        output functions
+
+        /// <summary>
+        /// standard output of the 'Matrix'.
+        /// </summary>
+        /// <returns>string representation of the 'Matrix'</returns>
+        override
+        public string ToString( )
+        {
+            string meldung = "--------------------------------------------------\n";
+            meldung = "Network has the topic of "
+                + ArrayToString( layersTopic ) + "\n";
+            meldung += "--------------------------------------------------\n";
+            return ( meldung );
+
+        }   // end: ToString
+
+        /// <summary>
+        /// Gives the 'Matrix' via ToString() to standard output.
+        /// </summary>
+        public void Print( )
+        {
+            System.Console.WriteLine( ToString() );
+
+        }   // end: Print
+
+        /// <summary>
+        /// Helper function for writing arrays into a string.
+        /// </summary>
+        /// <param name="data"></param>
+        /// <returns>the data as 'string'</returns>
+        public string ArrayToString( int[] data )
+        {
+            string text = "";
+
+            text += $" [ {string.Join( ", ", data )} ] ";
+            text += "\n";
+
+            return ( text );
+
+        }   // end: ArrayToString
+
         // -----------------------------------------      SaveData
 
         /// <summary>
@@ -688,6 +730,47 @@ namespace MatrixFFN
             return ( outputLayer );
 
         }   // end: Predict
+
+        /// <summary>
+        /// This function makes a 'feed forward predict'
+        /// on the given local data.
+        /// <para>Normalized stays normalized.
+        /// The flag 'normaliseData' will take care of that.</para>
+        /// </summary>
+        /// <param name="patternNumber">local input data into the net</param>
+        /// <returns>predicted output values</returns>
+        public double[] Predict_LocalData( int patternNumber )
+        {
+            if ( localInputArrayField[ patternNumber ].Length != layersTopic[ 0 ] )
+                throw new ArgumentException(
+                    "FFN_ILGPU.Predict_LocalData: data has to fit to the network layer, Abort!",
+                        "( localInputArrayField[ patternNumber ].Length != layersTopic[ 0 ] )" );
+
+            stopWatchPredict.Start();
+            double[] inputData = (double[])localInputArrayField[ patternNumber ];
+            if ( normaliseData )
+                inputData = NormInputArray( inputData );
+            MatrixILGPU[] layersT = new MatrixILGPU[layersNo];
+            layersT[ 0 ] =
+                MatrixILGPU.FromArrayTranspose( inputData );
+            // info: the layers are not initialized on a 'Predict'
+            for ( int pos = 0; pos < ( layersT.Length - 1 ); pos++ )
+            {
+                layersT[ pos + 1 ] =
+                    MatrixILGPU.Multiply( weights[ pos ], layersT[ pos ] );
+                layersT[ pos + 1 ].AddMatrix( biasT[ pos + 1 ] );
+                layersT[ pos + 1 ].ToSigmoid();
+
+            }
+            double[] outputLayer = layersT[layersT.Length - 1].ToArray();
+            if ( normaliseData )
+                outputLayer = DeNormOutputArray( outputLayer );
+            stopWatchPredict.Stop();
+            timePredict = stopWatchPredict.ToString();
+
+            return ( outputLayer );
+
+        }   // end: Predict_LocalData
 
         // -----------------------------------     Train
 
