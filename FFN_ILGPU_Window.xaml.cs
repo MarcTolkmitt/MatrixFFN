@@ -39,8 +39,8 @@ using System.Windows.Threading;
 namespace MatrixFFN
 {
     /// <summary>
-    /// Interaction logic for FFN_ILGPU_Window.xaml ( copy of 'FFN_Window' 1.1.9
-    /// with 'FFN_ILGPU' as network )
+    /// Interaction logic for FFN_ILGPU_Window.xaml ( copy of 'FFN_Window',
+    /// kept in step with it, with 'FFN_ILGPU' as network )
     /// </summary>
     public partial class FFN_ILGPU_Window : Window
     {
@@ -48,7 +48,7 @@ namespace MatrixFFN
         /// created on: 15.12.26
         /// last edit: 16.12.26
         /// </summary>
-        public Version version = new("0.2.1");
+        public Version version = new("0.2.2");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
