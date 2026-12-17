@@ -41,9 +41,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 16.12.26
+        /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.3.3");
+        public Version version = new("1.4.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -1342,7 +1342,6 @@ namespace MatrixFFN
             localOutputArrayField = new double[ doubles.Length ][];
             for ( int row = 0; row < doubles.Length; row++ )
             {
-                Console.WriteLine( doubles[ row ] );
                 PartArray( doubles[ row ], ins, outs,
                     ref localInputArrayField[ row ],
                     ref localOutputArrayField[ row ] );

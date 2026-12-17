@@ -155,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.9, demo `MainWindow` 0.3.1, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.1, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.2, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.10, demo `MainWindow` 0.3.1, classes `FFN` 1.4.0, `FFN_ILGPU` 1.4.1, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.2, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -354,5 +354,6 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 | 17.12.2026 | `7a94f62` | `DeviceChoice_ILGPU`: choice of the device, only devices with `double` |
 | 17.12.2026 | `8bf5b23` | menu "Data / ILGPU device" in the demo, "Show the ILGPU devices" marks devices without `double` and lists the `gpuNumber` |
 | 17.12.2026 | `d7f13d3` | one accelerator per device, several 'FFN_ILGPU_Window' on their own device, X ends the window and frees its network |
-| 17.12.2026 | ( this commit ) | no `accelerator.Synchronize( )` after each kernel, the CPU-side is synchronized by hand |
+| 17.12.2026 | `e6a99ec` | no `accelerator.Synchronize( )` after each kernel, the CPU-side is synchronized by hand |
+| 17.12.2026 | ( this commit ) | 'FFN.LoadDataFromExcel' does not write `System.Double[]` to the console per row any more ( a debugging fragment ); measured with an Excel file of 21 rows: 21 lines before, none after, the same data loaded, Excel ended |
 
