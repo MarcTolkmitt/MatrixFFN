@@ -155,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.11, demo `MainWindow` 0.3.1, classes `FFN` 1.4.1, `FFN_ILGPU` 1.4.2, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.2, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.12, demo `MainWindow` 0.3.1, classes `FFN` 1.4.1, `FFN_ILGPU` 1.4.2, `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -332,6 +332,19 @@ Edge cases, measured with the package before ( `976ad24` ) and after this check,
 
 So the check for "no data rows" is only a guard: DbaseFrame stops an empty sheet earlier. Excel processes 10 s after the loads: 0. Not run: the message in the window ( a message box would take the focus ); by the code both windows catch the `ArgumentException` and show it, before a wrong column count in 'FFN' ended with an `IndexOutOfRangeException` that the window did not catch.
 
+#### The windows after a failed load ( package 1.5.12, 17.12.2026 )
+
+Four lines in both windows ( `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3 ). Measured in a copy whose file dialog got the file name and whose message box wrote to the console, both windows the same:
+
+| Case | before | after |
+|-|-|-|
+| loading from Excel fails ( text in a cell, 4 columns, empty sheet ) | "train", automatic and "predict" stay free; "train" does nothing ( epochs 2 -> 2 ), "predict" works on the old data | all three locked, the message names the row: "data row 1 has 4 values, the network needs 2 inputs + 1 outputs = 3" |
+| "parable" after that | - | "train" and "predict" free again, "train" 2 -> 4 epochs ( this also ends the dead end after a cancelled file dialog ) |
+| Excel loaded, then "parable" | both boxes checked, "train" took the Excel data | only "parable" checked, "train" takes the parable |
+| closing the program during "train" | the process went on invisibly: 'FFN_Window' 200000 epochs 11 s, 'FFN_ILGPU_Window' 100 epochs 37 s | the process ends after 0.3 s ( training thread `IsBackground` ) |
+
+`SaveData` writes a `.tmp` first and replaces the file after that, so a program ended while saving keeps the old network file. Checked again with the four lines: closing during the automatic training, several windows, training with Excel data, as before.
+
 #### Synchronize by hand ( package 1.5.9, 17.12.2026 )
 
 The 29 calls of `accelerator.Synchronize( )` directly after the kernels are removed: a kernel call only gives the order to the device, the CPU waits when it fetches the CPU-side ( `SynchronizeCPU( )`, `CopyToCPU` wait for the kernels before them ). Measured on the CPU accelerator, the old and the new version alternating:
@@ -350,7 +363,7 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
 - Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it. **Update 17.12.2026 ( package 1.5.5 ):** the training now ends after the running generation ( table "The windows" ); the window still does not free the network. **Update 17.12.2026 ( package 1.5.8 ):** the window frees it now, after the running work ( table "Several devices" ).
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
-- Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
+- Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'. **Update 17.12.2026 ( package 1.5.12 ):** measured with a file name given in a copy ( table "The windows after a failed load" ); the real file dialog and the message box were not clicked.
 - A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that. **Update 17.12.2026 ( package 1.5.6 ):** fixed with `DeviceChoice_ILGPU`, measured on this computer ( table "The device" ). Not measured: a computer with a GPU that can calculate in `double`, and which number the dedicated graphics card gets on a computer that also has an on-board GPU with `double`. **Update 17.12.2026 ( package 1.5.7 ):** "Show the ILGPU devices" in the demo lists the `gpuNumber` of each usable GPU, so this can be read on such a computer.
 - Synchronize by hand on a graphics card ( package 1.5.9 ): the time, and whether a matrix freed with `Dispose( )` right after its kernel is still read by that kernel. On the CPU accelerator nothing like that happened.
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one.
@@ -381,5 +394,7 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 | 17.12.2026 | `d7f13d3` | one accelerator per device, several 'FFN_ILGPU_Window' on their own device, X ends the window and frees its network |
 | 17.12.2026 | `e6a99ec` | no `accelerator.Synchronize( )` after each kernel, the CPU-side is synchronized by hand |
 | 17.12.2026 | `976ad24` | 'FFN.LoadDataFromExcel' does not write `System.Double[]` to the console per row any more ( a debugging fragment ); measured with an Excel file of 21 rows: 21 lines before, none after, the same data loaded, Excel ended |
-| 17.12.2026 | ( this commit ) | loading from Excel checks the number of columns in both networks |
+| 17.12.2026 | `f09d475` | loading from Excel checks the number of columns in both networks |
+| 17.12.2026 | `0869548` | README: edge cases of loading from Excel measured |
+| 17.12.2026 | ( this commit ) | windows: a failed load locks "train" and "predict", "parable" unchecks the loaded data, "train" ends with the program |
 

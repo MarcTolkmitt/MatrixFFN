@@ -48,7 +48,7 @@ namespace MatrixFFN
         /// created on: 15.12.26
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.3.2");
+        public Version version = new("0.3.3");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -794,12 +794,14 @@ namespace MatrixFFN
             }
 
             // dataset created, show it now
+            _datasetCheckLoad.IsChecked = false;   // otherwise 'train' takes the loaded data ( 17.12.26 )
             _datasetCheckParable.IsChecked = true;
             canvasChartWindow_Values.titleText = "Parable [ -10, 10 ]";
             canvasChartWindow_Values.DataAdd( xValues, yValues );
             canvasChartWindow_Values.ShowChart();
             canvasTopicWindow_NetLayers.ShowTopic();
             _labelLoadDataset.Content = "intern dataset parable";
+            EnableUiTrainPred( );   // like after loading from Excel, also after a failed load ( 17.12.26 )
 
             ForwardUiStatusCheckDone( "done creating test dataset: parable." );
 
@@ -844,6 +846,7 @@ namespace MatrixFFN
                 MessageBox.Show( boxText,
                     "Excel file's data does not fit !",
                     MessageBoxButton.OK, MessageBoxImage.Warning );
+                DisableUiTrainPred( );   // the old dataset must not be used any more ( 17.12.26 )
                 return;
 
             }
@@ -1168,6 +1171,7 @@ namespace MatrixFFN
 
             }
                 );
+            workIt.IsBackground = true;   // the training ends with the program ( 17.12.26 )
             workIt.Start();
 
         }   // end: _ButtonTrain_Click
