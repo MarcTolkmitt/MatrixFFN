@@ -28,13 +28,13 @@ namespace MatrixFFN.Tools
     /// and that way error correction
     /// can work on any mistake.
     /// </summary>
-    public class DataNetILGPU
+    public class DataNetILGPU : IDisposable
     {
         /// <summary>
         /// created on: 06.07.2023
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.3.0");
+        public Version version = new("1.3.1");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -55,6 +55,11 @@ namespace MatrixFFN.Tools
         /// positions name: 'input' or 'output'
         /// </summary>
         public string name = "input";
+        /// <summary>
+        /// the learning values of the last 'DataNetInit' ( 17.12.26 ):
+        /// freed before the next one and by 'Dispose'
+        /// </summary>
+        MatrixILGPU? lernRateT;
 
         /// <summary>
         /// constructor
@@ -99,7 +104,10 @@ namespace MatrixFFN.Tools
 
             int batchSize = dataArray.Length;
             int featureSize = dataArray[0].Length;
-            MatrixILGPU lernRateT = new( onAccelerator, 1, featureSize, 0);
+            // the matrix of the last call exists: free its GPU memory ( 17.12.26 )
+            if ( lernRateT != null )
+                lernRateT.Dispose( );
+            lernRateT = new( onAccelerator, 1, featureSize, 0);
 
             // for every feature it will be calculated...
             for ( int feature = 0; feature < featureSize; feature++ )
@@ -252,6 +260,16 @@ namespace MatrixFFN.Tools
                 data.Add( new Pattern( reader ) );
 
         }   // end: LoadDataFromReader
+
+        /// <summary>
+        /// Frees the GPU memory of the learning values of the last 'DataNetInit'.
+        /// A second call does nothing.
+        /// </summary>
+        public void Dispose( )
+        {
+            lernRateT?.Dispose( );
+
+        }   // end: Dispose
 
     }   // end: class DataNetILGPU
 

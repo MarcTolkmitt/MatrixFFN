@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.4.2");
+        public Version version = new("1.4.3");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -1460,6 +1460,8 @@ namespace MatrixFFN
             for ( int pos = ( netLayers0IsLocal ? 1 : 0 ); pos < netLayers.Length; pos++ )
                 netLayers[ pos ]?.Dispose( );
             targetT?.Dispose( );
+            dNetInput?.Dispose( );    // the learning values of 'DataNetInit' ( 17.12.26 )
+            dNetOutput?.Dispose( );
             netLayers0IsLocal = false;
 
         }   // end: FreeNetMatrices

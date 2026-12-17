@@ -155,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.12, demo `MainWindow` 0.3.1, classes `FFN` 1.4.1, `FFN_ILGPU` 1.4.2, `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.13, demo `MainWindow` 0.3.1, classes `FFN` 1.4.1, `FFN_ILGPU` 1.4.3, `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.1, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -345,6 +345,19 @@ Four lines in both windows ( `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3 ). Mea
 
 `SaveData` writes a `.tmp` first and replaces the file after that, so a program ended while saving keeps the old network file. Checked again with the four lines: closing during the automatic training, several windows, training with Excel data, as before.
 
+#### GPU buffers of 'DataNetInit' ( package 1.5.13, 17.12.2026 )
+
+`DataNetILGPU.DataNetInit` created its matrix of learning values as a local variable and returned it; 'FFN_ILGPU' used it once and nobody freed it. Every "train", `Fit` and round of the automatic training left 2 GPU buffers ( input and output side ). Now 'DataNetILGPU' ( 1.3.1 ) keeps the matrix in a field, frees it before the next `new`, if it exists, and has `Dispose( )`; 'FFN_ILGPU' ( 1.4.3 ) frees both 'DataNetILGPU' with its other matrices ( `Dispose`, `LoadData` ). Measured in a copy that counts the living buffers of 'MatrixILGPU', windows of a 2-4-1 network:
+
+| Case | before | after |
+|-|-|-|
+| window trained, open | 34 | 34 ( 2 of them kept by 'DataNetILGPU' ) |
+| the same window closed | 2 left | 0 |
+| automatic training over many rounds | 2 more per round | stays 34 |
+| program ended during the automatic training | 4 left, also after the garbage collection | 0 |
+| network `Dispose`, buffers above the start | 4 | 0 |
+| 'FFN' against 'FFN_ILGPU' after `DataNetInit` and 3 epochs ( 2-4-1, 2-10-8-1 ) | bit-identical | bit-identical; counter-check with other data only for 'FFN_ILGPU': 9.0e-3 |
+
 #### Synchronize by hand ( package 1.5.9, 17.12.2026 )
 
 The 29 calls of `accelerator.Synchronize( )` directly after the kernels are removed: a kernel call only gives the order to the device, the CPU waits when it fetches the CPU-side ( `SynchronizeCPU( )`, `CopyToCPU` wait for the kernels before them ). Measured on the CPU accelerator, the old and the new version alternating:
@@ -396,5 +409,6 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 | 17.12.2026 | `976ad24` | 'FFN.LoadDataFromExcel' does not write `System.Double[]` to the console per row any more ( a debugging fragment ); measured with an Excel file of 21 rows: 21 lines before, none after, the same data loaded, Excel ended |
 | 17.12.2026 | `f09d475` | loading from Excel checks the number of columns in both networks |
 | 17.12.2026 | `0869548` | README: edge cases of loading from Excel measured |
-| 17.12.2026 | ( this commit ) | windows: a failed load locks "train" and "predict", "parable" unchecks the loaded data, "train" ends with the program |
+| 17.12.2026 | `320909c` | windows: a failed load locks "train" and "predict", "parable" unchecks the loaded data, "train" ends with the program |
+| 17.12.2026 | ( this commit ) | 'DataNetILGPU' keeps the matrix of its last 'DataNetInit' and frees it before the next one and with the network: no GPU buffers left after "train" |
 
