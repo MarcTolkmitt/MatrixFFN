@@ -370,7 +370,7 @@ Every message box and file dialog of the two windows gets its window as owner ( 
 | fitting Excel file | no message, "train" and "predict" free | the same |
 | closing the main window | the process ends, no Excel left | the same |
 
-Not measurable without the focus: WPF took the network window as owner also before ( the active window of the thread ); with `this` it does not depend on that any more.
+Not measurable without the focus: WPF took the network window as owner also before ( the active window of the thread ); with `this` it does not depend on that any more. **Update 17.12.2026:** measured with the focus: while loading, the test brings the main window to the front. Before, the second message after a cancelled file dialog ( "Nothing was loaded!" ) belonged to the main window: the main window was locked, the network window stayed free, and the message stayed open beside the next one. With package 1.5.14 every message belonged to its network window, in both windows, also with the main window in front.
 
 #### Synchronize by hand ( package 1.5.9, 17.12.2026 )
 
