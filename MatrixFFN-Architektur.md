@@ -301,7 +301,7 @@ Gefunden beim Lesen des Codes, nicht durch Ausführen. Zeilennummern beziehen si
 | N3 | `FFN_Window._ButtonDatasetLoad_Click` | Excel-Import fest mit `useHeaders: false, 2 Inputs, 1 Output`. Die README beschreibt die Erkennung über die Header „input/output“. | Header-Variante nutzen oder die Zahlen aus der Topologie nehmen |
 | N4 | `FFN.Predict`, `Train` | `Predict` (und in `Train` `FromArray`/`FromArrayTranspose`) allokieren bei jedem Aufruf, entgegen dem GC-Ziel aus der README. | vorbereitete Felder wie in `Train_LocalData` nutzen |
 | N5 | `Fit` / `Fit_LocalData` | `errorMedian` ist der Fehler **pro Epoche** (Summe über alle Muster), nicht pro Muster. Die Zeile „medium error / epochs“ teilt ein zweites Mal. | durch Musterzahl teilen, Beschriftung anpassen |
-| N6 | `MatIl.cs` | ungenutzter Prototyp | in einen `Experiments`-Ordner verschieben oder löschen |
+| N6 | `MatIl.cs` | ungenutzter Prototyp | in einen `Experiments`-Ordner verschieben oder löschen. **Update 17.12.26:** umbenannt in `MatIl.cs.md` (Marc: „MatIl soll eine reine Textdatei werden“), wird nicht mehr gebaut, Paket 1.5.4 |
 | N7 | Speicherformat | keine Versionskennung | Magic-Bytes und Formatversion an den Anfang schreiben |
 
 ### Nicht geprüft

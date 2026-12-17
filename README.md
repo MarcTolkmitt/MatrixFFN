@@ -101,7 +101,7 @@ There is a demo programm for the whole project.
 
 All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. They are made for the networks, but every class can be used on its own.
 
-**The calculation**
+#### <u>5.1 The calculation</u>
 
 | File | Class | What it does |
 |-|-|-|
@@ -120,7 +120,7 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
     m.SynchronizeCPU( );                        // only now 'data' holds the result of 'AddScalar'
 ```
 
-**The data**
+#### <u>5.2 The data</u>
 
 | File | Class | What it does |
 |-|-|-|
@@ -128,7 +128,7 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
 | `DataNet.cs` | 'DataNet' 1.1.0 | one 'Pattern' per feature of the input resp. output layer: normalizes whole datasets for 'FFN' forwards and back, saved with the network |
 | `DataNetILGPU.cs` | 'DataNetILGPU' 1.2.0 | the same for 'FFN_ILGPU' |
 
-**The display and helpers**
+#### <u>5.3 The display and helpers</u>
 
 | File | Class | What it does |
 |-|-|-|
@@ -150,7 +150,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.3, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.3.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.2, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.2. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.4, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.3.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.2, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.2. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU.
 
@@ -249,6 +249,8 @@ Living GPU buffers counted with a counter in a test copy of 'MatrixILGPU' ( netw
 
 `Train` and `Train_LocalData` now write `deltaWeights` into the existing matrices like 'FFN' does, instead of creating new ones.
 
+**Change of behaviour ( package 1.5.4 ):** the early ILGPU prototype `MatIl` ( namespace `Matrix2DimILGPU` ) is no class of the package any more. Nothing in the package used it; its code stays readable as the text file `MatIl.cs.md`.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
@@ -275,5 +277,6 @@ Living GPU buffers counted with a counter in a test copy of 'MatrixILGPU' ( netw
 | 16.12.2026 | `9ab8b55` | comparison 'FFN' against 'FFN_ILGPU': bit-identical |
 | 16.12.2026 | `6496fc0` | `Predict_LocalData`, `ToString`, `Print`, `ArrayToString` in 'FFN_ILGPU' |
 | 17.12.2026 | `4e823a1` | 'Double_ILGPU', 'Integer_ILGPU', 'String_ILGPU', `MS_Sum` on the GPU, `Dispose` for all four classes |
-| 17.12.2026 | ( this commit ) | `Dispose` for 'FFN_ILGPU', no growing GPU memory, `EnableAlgorithms( )` |
+| 17.12.2026 | `303c733` | `Dispose` for 'FFN_ILGPU', no growing GPU memory, `EnableAlgorithms( )` |
+| 17.12.2026 | ( this commit ) | `MatIl` becomes the text file `MatIl.cs.md` |
 
