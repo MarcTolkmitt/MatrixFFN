@@ -43,7 +43,7 @@ namespace MatrixFFN
         /// created on: 08.07.2023
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.4.1");
+        public Version version = new("1.4.2");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -1285,9 +1285,7 @@ namespace MatrixFFN
             if ( !ok )
             {
                 myData.ExcelInteropQuit( );
-                MessageBox.Show( "dialog not successful...",
-                    "Maybe because of cancel",
-                    MessageBoxButton.OK, MessageBoxImage.Warning );
+                // no 'MessageBox' here: the window shows one message, so they do not stack ( 17.12.26 )
                 return ( false );
 
             }

@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.4.3");
+        public Version version = new("1.4.4");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -1311,9 +1311,7 @@ namespace MatrixFFN
             if ( !myData.workbookOpen )
             {   // same as 'FFN': the dialog was canceled
                 myData.ExcelInteropQuit( );
-                System.Windows.MessageBox.Show( "dialog not successful...",
-                    "Maybe because of cancel",
-                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning );
+                // no 'MessageBox' here: the window shows one message, so they do not stack ( 17.12.26 )
                 return ( false );
 
             }   // end: same as 'FFN': the dialog was canceled

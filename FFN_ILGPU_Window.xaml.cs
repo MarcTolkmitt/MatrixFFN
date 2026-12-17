@@ -48,7 +48,7 @@ namespace MatrixFFN
         /// created on: 15.12.26
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.3.3");
+        public Version version = new("0.3.4");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -645,7 +645,7 @@ namespace MatrixFFN
             dialog.DefaultDirectory = workingDirectory;
 
             // Show open file dialog box
-            bool? result = dialog.ShowDialog();
+            bool? result = dialog.ShowDialog( this );   // owned by this window ( 17.12.26 )
 
             // Process open file dialog box results
             if ( result == true )
@@ -677,7 +677,7 @@ namespace MatrixFFN
 
             }
             else
-                MessageBox.Show( "No load was done.",
+                MessageBox.Show( this, "No load was done.",
                     "File error", MessageBoxButton.OK, MessageBoxImage.Error );
 
             ForwardUiStatusCheckDone( "done loading with chosen filename." );
@@ -715,7 +715,7 @@ namespace MatrixFFN
             dialog.DefaultDirectory = workingDirectory;
 
             // Show save file dialog box
-            bool? result = dialog.ShowDialog();
+            bool? result = dialog.ShowDialog( this );   // owned by this window ( 17.12.26 )
 
             // Process save file dialog box results
             if ( result == true )
@@ -727,7 +727,7 @@ namespace MatrixFFN
 
             }
             else
-                MessageBox.Show( "No save was done.",
+                MessageBox.Show( this, "No save was done.",
                     "File error", MessageBoxButton.OK, MessageBoxImage.Error );
 
             ForwardUiStatusCheckDone( "done saving network with chosen filename." );
@@ -767,7 +767,7 @@ namespace MatrixFFN
             if ( ( network.layersTopic[ 0 ] != 2 )
                 || ( network.layersTopic[ ^1 ] != 1 ) )
             {
-                Message.Show( "The network has to fit to the data, abort ! Nothing done..." );
+                Message.Show( "The network has to fit to the data, abort ! Nothing done...", this );
                 return;
 
             }
@@ -831,7 +831,7 @@ namespace MatrixFFN
                 bool ok = network.LoadDataFromExcel( "", 0, false, 2, 1 );
                 if ( !ok )
                 {
-                    MessageBox.Show( "Loading was not successful !",
+                    MessageBox.Show( this, "Loading was not successful !",
                         "Nothing was loaded!",
                         MessageBoxButton.OK, MessageBoxImage.Warning );
                     DisableUiTrainPred();
@@ -843,7 +843,7 @@ namespace MatrixFFN
             catch ( ArgumentException aEx )
             {
                 string boxText = $"{aEx.Message} -> \n{aEx.ParamName}";
-                MessageBox.Show( boxText,
+                MessageBox.Show( this, boxText,
                     "Excel file's data does not fit !",
                     MessageBoxButton.OK, MessageBoxImage.Warning );
                 DisableUiTrainPred( );   // the old dataset must not be used any more ( 17.12.26 )

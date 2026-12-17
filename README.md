@@ -155,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.13, demo `MainWindow` 0.3.1, classes `FFN` 1.4.1, `FFN_ILGPU` 1.4.3, `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.1, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.14, demo `MainWindow` 0.3.1, classes `FFN` 1.4.2, `FFN_ILGPU` 1.4.4, `FFN_Window` 1.3.2, `FFN_ILGPU_Window` 0.3.4, `Message` 0.2.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.1, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. **Update 17.12.2026 ( package 1.5.14 ):** one test clicks the shown windows with UI automation ( table "Messages belong to their network window" ). Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -358,6 +358,20 @@ Four lines in both windows ( `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3 ). Mea
 | network `Dispose`, buffers above the start | 4 | 0 |
 | 'FFN' against 'FFN_ILGPU' after `DataNetInit` and 3 epochs ( 2-4-1, 2-10-8-1 ) | bit-identical | bit-identical; counter-check with other data only for 'FFN_ILGPU': 9.0e-3 |
 
+#### Messages belong to their network window ( package 1.5.14, 17.12.2026 )
+
+Every message box and file dialog of the two windows gets its window as owner ( `MessageBox.Show( this, … )`, `dialog.ShowDialog( this )`, `Message.Show( text, this )` ): while it is open, its network window can not be used; the main window and other network windows stay free, so a CPU and a GPU window can go on beside each other. `FFN.LoadDataFromExcel` and `FFN_ILGPU.LoadDataFromExcel` do not show their own message any more ( "Maybe because of cancel" ), the window shows one. Measured with the real windows, the real file dialog and the real message boxes, clicked by UI automation ( both windows, 2-4-1 network ); for every dialog the test checks the owner and that the network window is locked:
+
+| Case | before | after |
+|-|-|-|
+| network 3-4-1, then "parable" | 1 message, network window locked | the same |
+| Excel file with 4 columns | 1 message, locked; "train" and "predict" locked afterwards | the same |
+| file dialog cancelled | **2 messages one after the other**, the window free for a moment between them | **1 message** "Nothing was loaded!", locked |
+| fitting Excel file | no message, "train" and "predict" free | the same |
+| closing the main window | the process ends, no Excel left | the same |
+
+Not measurable without the focus: WPF took the network window as owner also before ( the active window of the thread ); with `this` it does not depend on that any more.
+
 #### Synchronize by hand ( package 1.5.9, 17.12.2026 )
 
 The 29 calls of `accelerator.Synchronize( )` directly after the kernels are removed: a kernel call only gives the order to the device, the CPU waits when it fetches the CPU-side ( `SynchronizeCPU( )`, `CopyToCPU` wait for the kernels before them ). Measured on the CPU accelerator, the old and the new version alternating:
@@ -376,7 +390,7 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
 - Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it. **Update 17.12.2026 ( package 1.5.5 ):** the training now ends after the running generation ( table "The windows" ); the window still does not free the network. **Update 17.12.2026 ( package 1.5.8 ):** the window frees it now, after the running work ( table "Several devices" ).
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
-- Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'. **Update 17.12.2026 ( package 1.5.12 ):** measured with a file name given in a copy ( table "The windows after a failed load" ); the real file dialog and the message box were not clicked.
+- Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'. **Update 17.12.2026 ( package 1.5.12 ):** measured with a file name given in a copy ( table "The windows after a failed load" ); the real file dialog and the message box were not clicked. **Update 17.12.2026 ( package 1.5.14 ):** clicked with UI automation in both windows ( table "Messages belong to their network window" ).
 - A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that. **Update 17.12.2026 ( package 1.5.6 ):** fixed with `DeviceChoice_ILGPU`, measured on this computer ( table "The device" ). Not measured: a computer with a GPU that can calculate in `double`, and which number the dedicated graphics card gets on a computer that also has an on-board GPU with `double`. **Update 17.12.2026 ( package 1.5.7 ):** "Show the ILGPU devices" in the demo lists the `gpuNumber` of each usable GPU, so this can be read on such a computer.
 - Synchronize by hand on a graphics card ( package 1.5.9 ): the time, and whether a matrix freed with `Dispose( )` right after its kernel is still read by that kernel. On the CPU accelerator nothing like that happened.
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one.
@@ -410,5 +424,6 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 | 17.12.2026 | `f09d475` | loading from Excel checks the number of columns in both networks |
 | 17.12.2026 | `0869548` | README: edge cases of loading from Excel measured |
 | 17.12.2026 | `320909c` | windows: a failed load locks "train" and "predict", "parable" unchecks the loaded data, "train" ends with the program |
-| 17.12.2026 | ( this commit ) | 'DataNetILGPU' keeps the matrix of its last 'DataNetInit' and frees it before the next one and with the network: no GPU buffers left after "train" |
+| 17.12.2026 | `1222c5d` | 'DataNetILGPU' keeps the matrix of its last 'DataNetInit' and frees it before the next one and with the network: no GPU buffers left after "train" |
+| 17.12.2026 | ( this commit ) | message boxes and file dialogs belong to their network window, loading from Excel shows one message; clicked with UI automation |
 
