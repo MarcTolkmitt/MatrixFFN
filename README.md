@@ -81,6 +81,14 @@ will lead to an 'Action' being evoked using the kernel
 
 Here you can see the code's beauty. Originally there is a loop used for a position that is not there for the kernel as it is in position as part of the threadgroup running the kernel on the GPU. These positional reductions are the power for the kernels fulfilling matrix calculations for the **'Matrix_ILGPU'**-class.
 
+**Update 17.12.2026 ( package 1.5.0 ):** a kernel can give back a result only into memory on the GPU. For single values there are three small twins of **'MatrixILGPU'** in `MatrixFFN.Tools`, each with a CPU-side `value`, a GPU-side and `SynchronizeCPU( )` / `SynchronizeGPU( )` like the matrix:
+
+- **'Double_ILGPU'**: one `double`, used by `MS_Sum`, which now adds up on the GPU.
+- **'Integer_ILGPU'**: one `int`, e.g. for counters.
+- **'String_ILGPU'**: a text as UTF-8 bytes on the GPU ( a base for searching in texts with a kernel ); `CharIndex( byteIndex )` gives the character position of a byte position.
+
+They use the same ILGPU context and accelerator as all 'MatrixILGPU' instances. **'MatrixILGPU'** and the three small classes are `IDisposable` now: `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays. Using the GPU-side afterwards throws an `ObjectDisposedException`.
+
 ### <u>3.Demo programm</u>
 
 There is a demo programm for the whole project. 
@@ -95,7 +103,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>5.Appendix: tests and test history</u>
 
-State: package 1.4.6, classes `FFN` 1.2.9, `FFN_ILGPU` 1.3.1, `FFN_Window` 1.2.1, `FFN_ILGPU_Window` 0.2.2. All tests below were run between 15.12.2026 and 16.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.1, classes `FFN` 1.3.3, `FFN_ILGPU` 1.3.5, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.2.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.1. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU.
 
@@ -156,12 +164,32 @@ Every 'MatrixILGPU' created its own ILGPU context and accelerator. Now all insta
 
 The status bar shows the epochs of the file version and the total epochs side by side. The build has 0 warnings.
 
+#### New in 1.5.0: numbers and texts on the GPU, 'Dispose' ( 17.12.2026 )
+
+| Test | Why | Result |
+|-|-|-|
+| `MS_Sum` on the GPU ( `Atomic.Add` into a 'Double_ILGPU' ) against the sum by hand, sizes 1x1 up to 1000x1000 | before, the instance did the work on the CPU | bit-identical up to 1x3; from 1x10 on 2 - 3 different results in the last digit, because the order of the additions changes ( `Atomic.Add` ) |
+| the same, then 'FFN_ILGPU' trains 200 epochs against 'FFN' | the error sum steers the learning | still bit-identical, difference 0.00E+000 |
+| the field `sum` in 'MatrixILGPU' | created once, used again | `null` before the first `MS_Sum`, the same object after 1,001 calls, two matrices keep separate sums |
+| 'Double_ILGPU' and 'Integer_ILGPU' to the GPU and back | the value must not change | equal for 0, -2.25, 1e-300, `double.MaxValue`, `int.MinValue`, `int.MaxValue` |
+| 'String_ILGPU' to the GPU and back | UTF-8 with umlauts and characters outside the BMP | equal; a text 25,000 bytes long; half a surrogate pair becomes U+FFFD |
+| 'String_ILGPU' gets a longer text | the GPU-side has to grow | new memory, the old one is freed; a shorter text keeps the memory |
+| 'String_ILGPU.CharIndex' | byte position to character position | 0, 1, 2, 4, 5 for byte 0, 1, 3, 7, 8 of a text with 2- and 3-byte characters; outside it throws `ArgumentOutOfRangeException` |
+| `Dispose( )` of all four classes | GPU memory is freed on request | the GPU-side is freed, a second call does nothing, the CPU-side stays, other instances and the shared accelerator keep working |
+| every public method of 'MatrixILGPU' ( 49 methods, 70 cases, each matrix parameter disposed once ) | a disposed matrix must not be used | 70 of 70 throw `ObjectDisposedException`; with living matrices 0 exceptions |
+| counter-check: a copy with 3 of these checks removed | the test must notice it | 12 cases fail; without the check a kernel on freed memory ended the whole process ( exception in the ILGPU thread ) or wrote into freed memory without a message |
+| `LoadDataFromReader` | it allocated new GPU memory each time and kept the old one | the old memory is freed |
+
+**Change of behaviour:** `MS_Sum( )` of 'MatrixILGPU' reads the GPU-side and does not copy it to `data` any more. If you changed the matrix on the GPU, call `SynchronizeCPU( )` before you read `data`.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card yet.
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
 - Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
 - A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that.
+- 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
+- Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
 #### Test history
 
@@ -178,4 +206,5 @@ The status bar shows the epochs of the file version and the total epochs side by
 | 16.12.2026 | `9936be4` | automatic training checks like "train", build without warnings |
 | 16.12.2026 | `9ab8b55` | comparison 'FFN' against 'FFN_ILGPU': bit-identical |
 | 16.12.2026 | `6496fc0` | `Predict_LocalData`, `ToString`, `Print`, `ArrayToString` in 'FFN_ILGPU' |
+| 17.12.2026 | `4e823a1` | 'Double_ILGPU', 'Integer_ILGPU', 'String_ILGPU', `MS_Sum` on the GPU, `Dispose` for all four classes |
 
