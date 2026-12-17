@@ -9,23 +9,23 @@ Purpose of this class library is **'FFN'** a feed forward network implementation
 
 The class makes **n** hidden layers possible - it is your choice. For convenience networks can be loaded and saved. This feature is quite practical as there is the **'FFN_Window'** giving you an **UI** to define and train networks. Trained networks can then be used in every program using the **'FFN'** internally - this gives everything into your hands to your success.
 
-You can use Excel files for your datasets. With **DbaseFrame**  your datasets can be buffered in quite easily. The **'FFN_Window'** is only using that option for data loading. But you still can use raw data directly for the **'FFN'**-class.
+You can use Excel files for your datasets. With **DbaseFrame** your datasets can be buffered in quite easily. The **'FFN_Window'** is only using that option for data loading. But you still can use raw data directly for the **'FFN'**-class.
 
-The network is optimized as good as i could by using global fields as much as possible to avoid the garbage collector. The GC is one of the best inventions for C# but it will use memory and after a while CPU-resources in the background thus slowing calculations down.
+The network is optimized as good as I could by using global fields as much as possible to avoid the garbage collector. The GC is one of the best inventions for C# but it will use memory and after a while CPU-resources in the background thus slowing calculations down.
 
 Input and output layers use normal **double[]** giving only a low threshold for the common programmer to move data in all convenience. On that base a dataset is a field of arrays - a ragged array ( **double\[]\[]**  ). 
 
-I would prefer to use the Excel sources and that's why the **'FFN_Window'** is using it. You can see a build in example with a parabel and for the loading the same dataset as Excel-version. The columns are marked as input/output telling the class their meaning. You can give this information manually for datasets having no headers. Creating datasets in Excel-version can be done with the <u>DbaseFrame</u> - look at the homesite on GitHub "https://github.com/MarcTolkmitt/DbaseFrame".
+I would prefer to use the Excel sources and that's why the **'FFN_Window'** is using it. You can see a built-in example with a parabola and for the loading the same dataset as Excel-version. The columns are marked as input/output telling the class their meaning. You can give this information manually for datasets having no headers. Creating datasets in Excel-version can be done with the <u>DbaseFrame</u> - look at the homesite on GitHub "https://github.com/MarcTolkmitt/DbaseFrame".
 
 ## <u>2.the twin of **'FFN'** is **'FFN_ILGPU'**</u>
 
 Having found **ILGPU** for C# led to the twin of **'FFN'**. **ILGPU** is giving you the ability to use the **GPU** for your own needs and me the possibility to offer the **'FFN'** as **'FFN_ILGPU'**.
 
-Using **'Matrix'** in the math's of the network made the transpilation elegant  to **'Matrix_ILGPU'** on the other hand. I only had to rewrite my C# work into 3 new parts:
+Using **'Matrix'** in the maths of the network made the transpilation elegant to **'Matrix_ILGPU'** on the other hand. I only had to rewrite my C# work into 3 new parts:
 
 1. define an **'Action'**: the parameters for the kernel and then the working kernel's name
 2. instantiate the **'Action'** in the constructor
-3. put the original codework into a kernel having a position in the problemfield ( like with **ParallelFor** ).
+3. put the original codework into a kernel having a position in the problem field ( like with **ParallelFor** ).
 4. calling this kernel via the **'Action'** in the original function.
 
 Quite complex at the beginning to add 3 new parts to the original code - but having its own beauty. Watching the kernels in their reduction as they have a position in the problem field is awesome.
@@ -85,11 +85,11 @@ Here you can see the code's beauty. Originally there is a loop used for a positi
 
 **Update 17.12.2026 ( package 1.5.3 ):** **'FFN_ILGPU'** is `IDisposable`: `Dispose( )` frees the GPU memory of all its matrices and of the local data. `Predict`, `Train`, `LoadData`, `InitLocalData` and `DataNetInit` free the matrices they replace themselves, so a long training does not collect GPU memory any more ( measured in the appendix ). The ILGPU context is now created with `EnableAlgorithms( )`: without it a NVIDIA graphics card ( CUDA ) can not build the kernels that use `Math.Exp` ( sigmoid ), the network stopped already when creating the first matrix.
 
-### <u>3.Demo programm</u>
+### <u>3.Demo program</u>
 
-There is a demo programm for the whole project. 
+There is a demo program for the whole project. 
 
-**Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo programm ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
+**Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo program ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
 
 **Update 17.12.2026 ( package 1.5.7 ):** the menu "Data / ILGPU device" chooses the device of the ILGPU classes ( "Auto": the first GPU that can calculate in `double`, else the CPU; "GPU"; "CPU" ). Choose it before opening the FFN_ILGPU window; afterwards it is locked and shows the device in use. "Show the ILGPU devices" tells which devices can not calculate in `double` and which `gpuNumber` each usable GPU has.
 
@@ -101,7 +101,7 @@ There is a demo programm for the whole project.
 
 
 
-### <u>5. die Toolsbox: Matrix und mehr</u>
+### <u>5. die Toolbox: Matrix und mehr</u>
 
 All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. They are made for the networks, but every class can be used on its own.
 
@@ -155,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.14, demo `MainWindow` 0.3.1, classes `FFN` 1.4.2, `FFN_ILGPU` 1.4.4, `FFN_Window` 1.3.2, `FFN_ILGPU_Window` 0.3.4, `Message` 0.2.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.1, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. **Update 17.12.2026 ( package 1.5.14 ):** one test clicks the shown windows with UI automation ( table "Messages belong to their network window" ). Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.15, demo `MainWindow` 0.3.1, classes `FFN` 1.4.2, `FFN_ILGPU` 1.4.4, `FFN_Window` 1.3.2, `FFN_ILGPU_Window` 0.3.4, `Message` 0.2.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.1, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. **Update 17.12.2026 ( package 1.5.14 ):** one test clicks the shown windows with UI automation ( table "Messages belong to their network window" ). Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -207,10 +207,10 @@ Every 'MatrixILGPU' created its own ILGPU context and accelerator. Now all insta
 | Test | Before | After |
 |-|-|-|
 | "automatic training" | the thread was never started | runs, a second click or "stop" ends it, the aborted generation is dropped |
-| buttons during "train" and "automatic training" | free; a click ended the programm | locked, only "stop" is free |
-| an error in the thread ( network file locked ) | end of the programm resp. the window stayed locked | message in the status bar, red, buttons back |
+| buttons during "train" and "automatic training" | free; a click ended the program | locked, only "stop" is free |
+| an error in the thread ( network file locked ) | end of the program resp. the window stayed locked | message in the status bar, red, buttons back |
 | loading a dataset after a failed try | all buttons stayed locked | "train", "predict" free |
-| empty or wrong input in the fields epochs, input #, output # | end of the programm | the last valid value stays |
+| empty or wrong input in the fields epochs, input #, output # | end of the program | the last valid value stays |
 | "automatic training" without dataset | it ran in circles without training | does not start, like "train" |
 | closing the main window during the automatic training ( 40 tries ) | - | no crash, network file loadable |
 | closing the window for real ( `isNowToEnd` ) during the automatic training, the process goes on ( package 1.5.5 ) | the training went on in the background, after 123 s still running and learning | ends after the running generation ( 3.1 s 'FFN_Window', 3.6 s 'FFN_ILGPU_Window' ), the network stays unchanged afterwards |
@@ -427,5 +427,6 @@ Not measurable without the focus: WPF took the network window as owner also befo
 | 17.12.2026 | `1222c5d` | 'DataNetILGPU' keeps the matrix of its last 'DataNetInit' and frees it before the next one and with the network: no GPU buffers left after "train" |
 | 17.12.2026 | `531deb2` | message boxes and file dialogs belong to their network window, loading from Excel shows one message; clicked with UI automation |
 | 17.12.2026 | `7d549d1` | README: the same clicked with the main window in front |
-| 17.12.2026 | ( this commit ) | README checked for the release of package 1.5.14: version numbers in the toolbox, order of the tables |
+| 17.12.2026 | `9aa5a9e` | README checked for the release: version numbers in the toolbox, order of the tables |
+| 17.12.2026 | ( this commit ) | package 1.5.15: copyright in the package and in the license file, spelling of title and README |
 
