@@ -48,7 +48,7 @@ namespace MatrixFFN
         /// created on: 15.12.26
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.3.0");
+        public Version version = new("0.3.1");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -538,6 +538,8 @@ namespace MatrixFFN
             }
             else
             {
+                // the automatic training ends with the window ( like the stop button )
+                isAutomatic = false;
                 canvasTopicWindow_NetLayers.isNowToEnd = true;
                 canvasTopicWindow_NetLayers.Close();
                 canvasChartWindow_Values.isNowToEnd = true;

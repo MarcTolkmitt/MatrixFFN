@@ -45,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 16.12.26
+        /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.2.2");
+        public Version version = new("1.3.0");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -537,6 +537,8 @@ namespace MatrixFFN
             }
             else
             {
+                // the automatic training ends with the window ( like the stop button )
+                isAutomatic = false;
                 canvasTopicWindow_NetLayers.isNowToEnd = true;
                 canvasTopicWindow_NetLayers.Close();
                 canvasChartWindow_Values.isNowToEnd = true;

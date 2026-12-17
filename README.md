@@ -150,7 +150,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.4, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.3.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.2, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.2. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.5, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.1, `Matrix` 1.2.5, `MatrixILGPU` 1.3.2, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.2. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU.
 
@@ -208,6 +208,7 @@ Every 'MatrixILGPU' created its own ILGPU context and accelerator. Now all insta
 | empty or wrong input in the fields epochs, input #, output # | end of the programm | the last valid value stays |
 | "automatic training" without dataset | it ran in circles without training | does not start, like "train" |
 | closing the main window during the automatic training ( 40 tries ) | - | no crash, network file loadable |
+| closing the window for real ( `isNowToEnd` ) during the automatic training, the process goes on ( package 1.5.5 ) | the training went on in the background, after 123 s still running and learning | ends after the running generation ( 3.1 s 'FFN_Window', 3.6 s 'FFN_ILGPU_Window' ), the network stays unchanged afterwards |
 
 The status bar shows the epochs of the file version and the total epochs side by side. The build has 0 warnings.
 
@@ -254,7 +255,7 @@ Living GPU buffers counted with a counter in a test copy of 'MatrixILGPU' ( netw
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
-- Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it.
+- Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it. **Update 17.12.2026 ( package 1.5.5 ):** the training now ends after the running generation ( table "The windows" ); the window still does not free the network.
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
 - Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
 - A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that.
@@ -278,5 +279,6 @@ Living GPU buffers counted with a counter in a test copy of 'MatrixILGPU' ( netw
 | 16.12.2026 | `6496fc0` | `Predict_LocalData`, `ToString`, `Print`, `ArrayToString` in 'FFN_ILGPU' |
 | 17.12.2026 | `4e823a1` | 'Double_ILGPU', 'Integer_ILGPU', 'String_ILGPU', `MS_Sum` on the GPU, `Dispose` for all four classes |
 | 17.12.2026 | `303c733` | `Dispose` for 'FFN_ILGPU', no growing GPU memory, `EnableAlgorithms( )` |
-| 17.12.2026 | ( this commit ) | `MatIl` becomes the text file `MatIl.cs.md` |
+| 17.12.2026 | `99c7b6f` | `MatIl` becomes the text file `MatIl.cs.md` |
+| 17.12.2026 | ( this commit ) | closing the window ends the automatic training |
 
