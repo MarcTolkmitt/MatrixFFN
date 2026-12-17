@@ -1,4 +1,4 @@
-<!-- MainWindow.xaml 0.2.0 -->
+<!-- MainWindow.xaml 0.3.0 -->
 <Window x:Class="MatrixFFN.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,6 +16,11 @@
             <MenuItem x:Name="menuData" Header="_Data">
                 <MenuItem Header="Show the _parable" Click="MenuShowData_Click"/>
                 <MenuItem Header="Show the ILGPU _devices" Click="MenuDevices_Click"/>
+                <MenuItem x:Name="menuDevice" Header="ILGPU device ( before the FFN__IL_GPU window )">
+                    <MenuItem x:Name="menuDeviceAuto" Header="_Auto ( GPU with double, else CPU )" IsChecked="True" Tag="0" Click="MenuDevice_Click"/>
+                    <MenuItem x:Name="menuDeviceGPU" Header="_GPU" Tag="1" Click="MenuDevice_Click"/>
+                    <MenuItem x:Name="menuDeviceCPU" Header="_CPU" Tag="2" Click="MenuDevice_Click"/>
+                </MenuItem>
             </MenuItem>
             <MenuItem x:Name="menuFFN" Header="F_FN">
                 <MenuItem Header="_Initialize the network" Click="MenuInit_Click"/>

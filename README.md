@@ -91,6 +91,8 @@ There is a demo programm for the whole project.
 
 **Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo programm ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
 
+**Update 17.12.2026 ( package 1.5.7 ):** the menu "Data / ILGPU device" chooses the device of the ILGPU classes ( "Auto": the first GPU that can calculate in `double`, else the CPU; "GPU"; "CPU" ). Choose it before opening the FFN_ILGPU window; afterwards it is locked and shows the device in use. "Show the ILGPU devices" tells which devices can not calculate in `double` and which `gpuNumber` each usable GPU has.
+
 ### <u>4. FFN_DX</u>
 
 
@@ -151,7 +153,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.6, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.1, `Matrix` 1.2.5, `MatrixILGPU` 1.3.3, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.3. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.7, demo `MainWindow` 0.3.0, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.1, `Matrix` 1.2.5, `MatrixILGPU` 1.3.3, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.3. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -267,13 +269,27 @@ Measured on this computer ( Intel graphics without `double` ), each choice in it
 | setting the choice after the first ILGPU object | - | `InvalidOperationException`, names the device in use |
 | comparison 'FFN' against 'FFN_ILGPU' ( 2-4-1, 2-10-8-1 ) | - | bit-identical |
 
+**Update 17.12.2026 ( package 1.5.7 ): the device in the demo menu.** The main window got the menu "Data / ILGPU device ( before the FFN_ILGPU window )" with "Auto", "GPU" and "CPU". The choice is only possible before the 'FFN_ILGPU_Window' opens the first time, because the window creates its network at once and from then on all ILGPU objects share that accelerator; afterwards the menu is locked and shows the device in use ( a new choice needs a new start of the program ). The window itself is unchanged. "Show the ILGPU devices" marks devices without `double` with "( no 'double', not used )" and lists the usable GPUs with their `gpuNumber`. Measured with the main window created but never shown, the menu items called like a click:
+
+| Case | result |
+|-|-|
+| start | check mark at "Auto", menu free |
+| "Show the ILGPU devices" | CPU accelerator; Intel(R) Graphics with "( no 'double', not used )"; no `gpuNumber` line, there is no usable GPU on this computer |
+| "GPU" chosen | check mark at "GPU", text "ILGPU device choice: GPU, used when the FFN_ILGPU window opens" |
+| opening the FFN_ILGPU window with "GPU" | "Error: ... no GPU number 0 that can calculate in 'double' ...", no window created, the menu stays free |
+| then "CPU" chosen | accepted, the accelerator did not run yet |
+| FFN_ILGPU window created ( not shown ) | device CPU accelerator |
+| then "Auto" chosen | "Error: ... the device 'CPUAccelerator' is already in use ...", the check mark stays at "CPU" |
+
+Not measured: the lines after `Show( )` that lock the menu and write the device into its header, because that needs the window really shown.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
 - Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it. **Update 17.12.2026 ( package 1.5.5 ):** the training now ends after the running generation ( table "The windows" ); the window still does not free the network.
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
 - Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
-- A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that. **Update 17.12.2026 ( package 1.5.6 ):** fixed with `DeviceChoice_ILGPU`, measured on this computer ( table "The device" ). Not measured: a computer with a GPU that can calculate in `double`, and which number the dedicated graphics card gets on a computer that also has an on-board GPU with `double`.
+- A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that. **Update 17.12.2026 ( package 1.5.6 ):** fixed with `DeviceChoice_ILGPU`, measured on this computer ( table "The device" ). Not measured: a computer with a GPU that can calculate in `double`, and which number the dedicated graphics card gets on a computer that also has an on-board GPU with `double`. **Update 17.12.2026 ( package 1.5.7 ):** "Show the ILGPU devices" in the demo lists the `gpuNumber` of each usable GPU, so this can be read on such a computer.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
@@ -296,5 +312,6 @@ Measured on this computer ( Intel graphics without `double` ), each choice in it
 | 17.12.2026 | `303c733` | `Dispose` for 'FFN_ILGPU', no growing GPU memory, `EnableAlgorithms( )` |
 | 17.12.2026 | `99c7b6f` | `MatIl` becomes the text file `MatIl.cs.md` |
 | 17.12.2026 | `07a10b7` | closing the window ends the automatic training |
-| 17.12.2026 | ( this commit ) | `DeviceChoice_ILGPU`: choice of the device, only devices with `double` |
+| 17.12.2026 | `7a94f62` | `DeviceChoice_ILGPU`: choice of the device, only devices with `double` |
+| 17.12.2026 | ( this commit ) | menu "Data / ILGPU device" in the demo, "Show the ILGPU devices" marks devices without `double` and lists the `gpuNumber` |
 

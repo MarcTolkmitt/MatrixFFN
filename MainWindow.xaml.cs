@@ -18,6 +18,7 @@
 
 using ILGPU;
 using ILGPU.Runtime;
+using MatrixFFN.Tools;
 using System;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -32,9 +33,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 01.12.26
-        /// last edit: 16.12.26
+        /// last edit: 17.12.26
         /// </summary>
-        Version version = new( "0.2.0" );
+        Version version = new( "0.3.0" );
         /// <summary>
         /// the example: dataset and network
         /// </summary>
@@ -127,12 +128,41 @@ namespace MatrixFFN
                 string text = "";
                 using Context context = Context.CreateDefault( );
                 foreach ( Device device in context )
-                    text += device + "\n";
+                    text += device + ( DeviceChoice_ILGPU.HasFloat64( device ) ? "" : "   ( no 'double', not used )" ) + "\n";
+                var gpus = DeviceChoice_ILGPU.GpusWithFloat64( context );
+                for ( int pos = 0; pos < gpus.Count; pos++ )
+                    text += $"gpuNumber {pos}: {gpus[ pos ].Name}\n";
                 return ( text );
 
             } );
 
         }   // end: MenuDevices_Click
+
+        /// <summary>
+        /// handler function -> MenuItem: chooses the ILGPU device ( 'Tag' = 'DeviceKind' ).
+        /// Only before the FFN_ILGPU window opens, all ILGPU objects share one device.
+        /// </summary>
+        /// <param name="sender">triggering UI-element</param>
+        /// <param name="e">send parameter from it</param>
+        private void MenuDevice_Click( object sender, RoutedEventArgs e )
+        {
+            DeviceKind kind = ( DeviceKind )int.Parse( ( string )( ( FrameworkElement )sender ).Tag );
+            try
+            {
+                MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( kind );
+                Display( $"ILGPU device choice: {kind}, used when the FFN_ILGPU window opens" );
+
+            }
+            catch ( InvalidOperationException ex )
+            {
+                Display( $"Error: {ex.Message}" );
+
+            }
+            menuDeviceAuto.IsChecked = ( MatrixILGPU.deviceChoice.kind == DeviceKind.Auto );
+            menuDeviceGPU.IsChecked = ( MatrixILGPU.deviceChoice.kind == DeviceKind.GPU );
+            menuDeviceCPU.IsChecked = ( MatrixILGPU.deviceChoice.kind == DeviceKind.CPU );
+
+        }   // end: MenuDevice_Click
 
         /// <summary>
         /// handler function -> MenuItem: new network
@@ -243,6 +273,13 @@ namespace MatrixFFN
                 networkWindowILGPU ??= new FFN_ILGPU_Window { Owner = this };
                 networkWindowILGPU.Show( );
                 networkWindowILGPU.Activate( );
+                if ( menuDevice.IsEnabled )
+                {   // the device is in use now, it can not change any more
+                    menuDevice.IsEnabled = false;
+                    menuDevice.Header = $"ILGPU device: {MatrixILGPU.deviceName}";
+                    Display( $"ILGPU device: {MatrixILGPU.deviceName}" );
+
+                }   // end: the device is in use now, it can not change any more
 
             }
             catch ( Exception ex )
