@@ -318,7 +318,19 @@ One accelerator per device instead of one for all: every 'FFN_ILGPU_Window' gets
 | network wants 1 + 1 = 2 columns | both: success, the second input column became the output, the third column was dropped without a message | `ArgumentException` "... needs 1 inputs + 1 outputs = 2" |
 | Excel processes 10 s after all loads | 0 | 0 |
 
-Not measured: an empty sheet, the way with a header line, the message in the window.
+Edge cases, measured with the package before ( `976ad24` ) and after this check, the same result in both and in both networks:
+
+| Case | result |
+|-|-|
+| header line "input, input, output", 21 rows | loaded right |
+| the same file, network wants 3 inputs | the old `ArgumentException` "data has to fit to the network layers" |
+| header line with 4 columns, data only in 3 | loaded, the 4th column ( second output ) is 0 in every row, no message |
+| only the header line | `ArgumentException` from DbaseFrame "no data below the header line" |
+| empty sheet | `ArgumentException` from DbaseFrame "the sheet holds no data" |
+| an empty cell in row 5 | loaded, the cell becomes 0, no message ( DbaseFrame: only empty cells become 0 ) |
+| text "abc" in cell B5 | `ArgumentException` from DbaseFrame naming the cell |
+
+So the check for "no data rows" is only a guard: DbaseFrame stops an empty sheet earlier. Excel processes 10 s after the loads: 0. Not run: the message in the window ( a message box would take the focus ); by the code both windows catch the `ArgumentException` and show it, before a wrong column count in 'FFN' ended with an `IndexOutOfRangeException` that the window did not catch.
 
 #### Synchronize by hand ( package 1.5.9, 17.12.2026 )
 
