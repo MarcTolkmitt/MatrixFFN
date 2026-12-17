@@ -17,6 +17,7 @@
 
 using ILGPU.Runtime;
 using ILGPU;
+using ILGPU.Algorithms;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -56,7 +57,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.3.1");
+        public Version version = new("1.3.2");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -211,7 +212,7 @@ namespace MatrixFFN.Tools
         public MatrixILGPU( )
         {
             // ILGPU: starting the engine
-            context = sharedContext ??= Context.CreateDefault();
+            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
             device = sharedDevice ??= context.GetPreferredDevice( false );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
@@ -332,7 +333,7 @@ namespace MatrixFFN.Tools
                     $"MatrixILGPU: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
                     "( ( inX < 1 ) || ( inY < 0 ) )" );
             // ILGPU: starting the engine
-            context = sharedContext ??= Context.CreateDefault();
+            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
             device = sharedDevice ??= context.GetPreferredDevice( false );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
@@ -461,7 +462,7 @@ namespace MatrixFFN.Tools
                     $"MatrixILGPU: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
                     "( ( inX < 1 ) || ( inY < 0 ) )" );
             // ILGPU: starting the engine
-            context = sharedContext ??= Context.CreateDefault();
+            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
             device = sharedDevice ??= context.GetPreferredDevice( false );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
@@ -580,7 +581,7 @@ namespace MatrixFFN.Tools
         public MatrixILGPU( BinaryReader reader )
         {
             // ILGPU: starting the engine
-            context = sharedContext ??= Context.CreateDefault();
+            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
             device = sharedDevice ??= context.GetPreferredDevice( false );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 

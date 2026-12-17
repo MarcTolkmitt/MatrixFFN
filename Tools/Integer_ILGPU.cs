@@ -17,6 +17,7 @@
 
 using ILGPU.Runtime;
 using ILGPU;
+using ILGPU.Algorithms;
 using System;
 
 namespace MatrixFFN.Tools
@@ -37,7 +38,7 @@ namespace MatrixFFN.Tools
         /// created on: 17.12.26
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.1.1");
+        public Version version = new("0.1.2");
 
         /// <summary>
         /// ILGPU: highest level is the 'Context' ( GPU [ 0, ... ] )
@@ -73,7 +74,7 @@ namespace MatrixFFN.Tools
         public Integer_ILGPU( )
         {
             // ILGPU: the engine shared with 'MatrixILGPU'
-            context = MatrixILGPU.sharedContext ??= Context.CreateDefault();
+            context = MatrixILGPU.sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
             device = MatrixILGPU.sharedDevice ??= context.GetPreferredDevice( false );
             accelerator = MatrixILGPU.sharedAccelerator ??= device.CreateAccelerator( context );
 
@@ -91,7 +92,7 @@ namespace MatrixFFN.Tools
         public Integer_ILGPU( int inValue )
         {
             // ILGPU: the engine shared with 'MatrixILGPU'
-            context = MatrixILGPU.sharedContext ??= Context.CreateDefault();
+            context = MatrixILGPU.sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
             device = MatrixILGPU.sharedDevice ??= context.GetPreferredDevice( false );
             accelerator = MatrixILGPU.sharedAccelerator ??= device.CreateAccelerator( context );
 

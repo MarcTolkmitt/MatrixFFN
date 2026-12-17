@@ -83,6 +83,8 @@ Here you can see the code's beauty. Originally there is a loop used for a positi
 
 **Update 17.12.2026 ( package 1.5.0 ):** the classes of the calculation, 'Matrix' and 'MatrixILGPU' with their new small twins for single values, are listed in chapter 5, the toolbox.
 
+**Update 17.12.2026 ( package 1.5.3 ):** **'FFN_ILGPU'** is `IDisposable`: `Dispose( )` frees the GPU memory of all its matrices and of the local data. `Predict`, `Train`, `LoadData`, `InitLocalData` and `DataNetInit` free the matrices they replace themselves, so a long training does not collect GPU memory any more ( measured in the appendix ). The ILGPU context is now created with `EnableAlgorithms( )`: without it a NVIDIA graphics card ( CUDA ) can not build the kernels that use `Math.Exp` ( sigmoid ), the network stopped already when creating the first matrix.
+
 ### <u>3.Demo programm</u>
 
 There is a demo programm for the whole project. 
@@ -104,10 +106,10 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 | File | Class | What it does |
 |-|-|-|
 | `Matrix.cs` | 'Matrix' 1.2.5 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
-| `MatrixILGPU.cs` | 'MatrixILGPU' 1.3.1 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context and accelerator |
-| `Double_ILGPU.cs` | 'Double_ILGPU' 0.1.1 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add` |
-| `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.1.1 | the same for one `int`, e.g. for counters |
-| `String_ILGPU.cs` | 'String_ILGPU' 0.1.1 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.3.2 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and accelerator |
+| `Double_ILGPU.cs` | 'Double_ILGPU' 0.1.2 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add` |
+| `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.1.2 | the same for one `int`, e.g. for counters |
+| `String_ILGPU.cs` | 'String_ILGPU' 0.1.2 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
 
 The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays usable. Using the GPU-side afterwards throws an `ObjectDisposedException`. The shared context and accelerator stay for the other instances.
 
@@ -148,7 +150,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.2, classes `FFN` 1.3.3, `FFN_ILGPU` 1.3.5, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.2.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.1. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.3, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.3.0, `Matrix` 1.2.5, `MatrixILGPU` 1.3.2, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.2. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU.
 
@@ -227,9 +229,30 @@ The status bar shows the epochs of the file version and the total epochs side by
 
 **Change of behaviour:** `MS_Sum( )` of 'MatrixILGPU' reads the GPU-side and does not copy it to `data` any more. If you changed the matrix on the GPU, call `SynchronizeCPU( )` before you read `data`.
 
+#### New in 1.5.3: 'FFN_ILGPU' frees its GPU memory, 'EnableAlgorithms' ( 17.12.2026 )
+
+Living GPU buffers counted with a counter in a test copy of 'MatrixILGPU' ( network 2-10-8-1, 21 patterns ):
+
+| Case | 1.5.2 | 1.5.3 |
+|-|-|-|
+| `Fit` 1 epoch | +110 | +2 ( from 'DataNetILGPU.DataNetInit', stays ) |
+| 100 x `Predict` / 100 x `Predict_LocalData` | +400 / +400 | 0 / 0 |
+| 100 x `Train` | +500 | 0 |
+| `Fit_LocalData` 5 epochs | +357 | -1 |
+| `InitLocalData` again, while the input layer points to the old local data | +42 | +1 |
+| `Train` and `Train_LocalData` alternating; local input data afterwards unchanged | +29; yes | 0; yes |
+| 10 x `LoadData` | +890 | +1 |
+| `Dispose( )` | - ( 3,033 buffers stayed ) | -85; a second call does nothing, `Predict` afterwards throws `ObjectDisposedException`, another network keeps working |
+| window: 5 x "Init" | +220 | +12 |
+| comparison 'FFN' against 'FFN_ILGPU', 200 epochs, 2-4-1 and 2-10-8-1 | bit-identical | bit-identical |
+| the same with `EnableAlgorithms( )` | - | bit-identical; on the CPU accelerator the same time ( 72.9 s / 138.4 s against 81.2 s / 134.7 s, one run each ) |
+
+`Train` and `Train_LocalData` now write `deltaWeights` into the existing matrices like 'FFN' does, instead of creating new ones.
+
 #### Not covered
 
-- A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card yet.
+- A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
+- Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it.
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
 - Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
 - A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that.
@@ -252,4 +275,5 @@ The status bar shows the epochs of the file version and the total epochs side by
 | 16.12.2026 | `9ab8b55` | comparison 'FFN' against 'FFN_ILGPU': bit-identical |
 | 16.12.2026 | `6496fc0` | `Predict_LocalData`, `ToString`, `Print`, `ArrayToString` in 'FFN_ILGPU' |
 | 17.12.2026 | `4e823a1` | 'Double_ILGPU', 'Integer_ILGPU', 'String_ILGPU', `MS_Sum` on the GPU, `Dispose` for all four classes |
+| 17.12.2026 | ( this commit ) | `Dispose` for 'FFN_ILGPU', no growing GPU memory, `EnableAlgorithms( )` |
 

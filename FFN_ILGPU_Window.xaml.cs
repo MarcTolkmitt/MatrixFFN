@@ -46,9 +46,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 15.12.26
-        /// last edit: 16.12.26
+        /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.2.3");
+        public Version version = new("0.3.0");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -889,6 +889,7 @@ namespace MatrixFFN
             _datasetCheckParable.IsChecked = false;
             _datasetCheckLoad.IsChecked = false;
             string fullFileName = GetDirectory() + "FFN_ILGPU.network";
+            network.Dispose( );
             network = new FFN_ILGPU( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
             epochsTotal = 0;
 

@@ -34,13 +34,18 @@ namespace MatrixFFN
     /// with double.
     /// </para>
     /// </summary>
-    public class FFN_ILGPU
+    public class FFN_ILGPU : IDisposable
     {
         /// <summary>
         /// created on: 12.09.2024
-        /// last edit: 16.12.26
-        /// </summary> 
-        public Version version = new("1.3.5");
+        /// last edit: 17.12.26
+        /// </summary>
+        public Version version = new("1.4.0");
+        /// <summary>
+        /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
+        /// ( no clone for the speed ), then it must not be freed with the network layers.
+        /// </summary>
+        bool netLayers0IsLocal = false;
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -501,9 +506,11 @@ namespace MatrixFFN
             // a broken or old file throws here, before the network is changed
             // ( the constructor 'FFN_ILGPU( string )' has 'layersNo' 1 and reads only once )
             if ( layersNo > 1 )
-                _ = new FFN_ILGPU( name );
+                new FFN_ILGPU( name ).Dispose( );
             if ( !name.Equals( fileName ) )
                 fileName = name;
+            // the old network matrices are replaced, so their GPU memory is freed
+            FreeNetMatrices( );
 
             using var reader = new BinaryReader( File.OpenRead( fileName ) );
             int tempInt;
@@ -742,6 +749,8 @@ namespace MatrixFFN
 
             }
             double[] outputLayer = layersT[layersT.Length - 1].ToArray();
+            foreach ( MatrixILGPU layer in layersT )
+                layer.Dispose( );
             if ( normaliseData )
                 outputLayer = DeNormOutputArray( outputLayer );
             stopWatchPredict.Stop();
@@ -783,6 +792,8 @@ namespace MatrixFFN
 
             }
             double[] outputLayer = layersT[layersT.Length - 1].ToArray();
+            foreach ( MatrixILGPU layer in layersT )
+                layer.Dispose( );
             if ( normaliseData )
                 outputLayer = DeNormOutputArray( outputLayer );
             stopWatchPredict.Stop();
@@ -819,7 +830,10 @@ namespace MatrixFFN
                 outputData = NormOutputArray( outputData );
             }
             // forward the data into the input layer
+            if ( !netLayers0IsLocal )
+                netLayers[ 0 ].Dispose( );
             netLayers[ 0 ] = MatrixILGPU.FromArray( inputData );
+            netLayers0IsLocal = false;
             MatrixILGPU.Transpose( netLayers[ 0 ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
             for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
@@ -831,6 +845,7 @@ namespace MatrixFFN
 
             }
             // the output data for the error correction
+            targetT.Dispose( );
             targetT = MatrixILGPU.FromArrayTranspose( outputData );
 
             // first loop is writing the errors into 'gradientT'
@@ -856,9 +871,8 @@ namespace MatrixFFN
             // now the errors will be corrected
             for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
             {
-                deltaWeights[ pos - 1 ] =
-                    MatrixILGPU.Multiply( gradientT[ pos ],
-                        netLayers[ pos - 1 ] );
+                MatrixILGPU.Multiply( gradientT[ pos ], netLayers[ pos - 1 ],
+                    deltaWeights[ pos - 1 ] );
                 weights[ pos - 1 ].AddMatrix( deltaWeights[ pos - 1 ] );
                 MatrixILGPU.Transpose( weights[ pos - 1 ], weightsT[ pos - 1 ] );
                 // a detail to question: Multiply/Add ?
@@ -892,7 +906,10 @@ namespace MatrixFFN
             stopWatchTrain.Start();
 
             // forward the data into the input layer
+            if ( !netLayers0IsLocal )
+                netLayers[ 0 ].Dispose( );
             netLayers[ 0 ] = (MatrixILGPU)localNetLayers0[ sampleN ];
+            netLayers0IsLocal = true;
             // no clone is needed for speed
             MatrixILGPU.Transpose( localNetLayers0[ sampleN ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
@@ -931,9 +948,8 @@ namespace MatrixFFN
             // now the errors will be corrected
             for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
             {
-                deltaWeights[ pos - 1 ] =
-                    MatrixILGPU.Multiply( gradientT[ pos ],
-                        netLayers[ pos - 1 ] );
+                MatrixILGPU.Multiply( gradientT[ pos ], netLayers[ pos - 1 ],
+                    deltaWeights[ pos - 1 ] );
                 weights[ pos - 1 ].AddMatrix( deltaWeights[ pos - 1 ] );
                 MatrixILGPU.Transpose( weights[ pos - 1 ], weightsT[ pos - 1 ] );
                 // a detail to question: Multiply/Add ?
@@ -1136,6 +1152,7 @@ namespace MatrixFFN
             // learning values field is written for the speed
             for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
             {
+                learnRateTprev[ pos + 1 ].Dispose( );
                 learnRateTprev[ pos + 1 ] =
                     MatrixILGPU.Multiply( weightsLearnrates[ pos ], learnRateT[ pos ] );
 
@@ -1350,6 +1367,13 @@ namespace MatrixFFN
                     new double[ dataLength ][];
             localOutputArrayFieldNormed =
                     new double[ dataLength ][];
+            // the old local matrices are freed, except the one 'netLayers[ 0 ]' still points to
+            foreach ( MatrixILGPU old in localNetLayers0 )
+                if ( old != netLayers[ 0 ] )
+                    old?.Dispose( );
+            foreach ( MatrixILGPU old in localtargetT )
+                old?.Dispose( );
+            netLayers0IsLocal = false;
             localNetLayers0 = new MatrixILGPU[ dataLength ];
             localtargetT = new MatrixILGPU[ dataLength ];
 
@@ -1389,6 +1413,40 @@ namespace MatrixFFN
             }   // end: prepare the speed data
 
         }   // end: InitLocalData
+
+        // -------------------------------------      Dispose
+
+        /// <summary>
+        /// Frees the GPU memory of the network matrices ( not the local data ).
+        /// 'netLayers[ 0 ]' stays, if it points to the local data.
+        /// </summary>
+        void FreeNetMatrices( )
+        {
+            MatrixILGPU[][] fields = { weights, weightsT, weightsLearnrates, deltaWeights,
+                deltaWeightsT, layersErrorT, gradientT, biasT, netLayersT, learnRateT, learnRateTprev };
+            foreach ( MatrixILGPU[] field in fields )
+                foreach ( MatrixILGPU matrix in field )
+                    matrix?.Dispose( );
+            for ( int pos = ( netLayers0IsLocal ? 1 : 0 ); pos < netLayers.Length; pos++ )
+                netLayers[ pos ]?.Dispose( );
+            targetT?.Dispose( );
+            netLayers0IsLocal = false;
+
+        }   // end: FreeNetMatrices
+
+        /// <summary>
+        /// Frees the GPU memory of all matrices of the network and of the local data.
+        /// The shared accelerator stays. A second call does nothing.
+        /// </summary>
+        public void Dispose( )
+        {
+            FreeNetMatrices( );
+            foreach ( MatrixILGPU matrix in localNetLayers0 )
+                matrix?.Dispose( );
+            foreach ( MatrixILGPU matrix in localtargetT )
+                matrix?.Dispose( );
+
+        }   // end: Dispose
 
     }   // end: public class FFN_ILGPU
 
