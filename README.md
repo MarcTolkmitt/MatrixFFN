@@ -147,7 +147,7 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
 
 
 
-### <u>9.Donations</u>
+### <u>6.Donations</u>
 
 You can if you want donate to me. I always can use it, thank you.
 
