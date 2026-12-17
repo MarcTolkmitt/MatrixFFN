@@ -57,7 +57,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.3.2");
+        public Version version = new("1.3.3");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -78,6 +78,35 @@ namespace MatrixFFN.Tools
         internal static Context? sharedContext;
         internal static Device? sharedDevice;
         internal static Accelerator? sharedAccelerator;
+        /// <summary>
+        /// the choice of the device ( 17.12.26 ), see 'DeviceChoice_ILGPU'
+        /// </summary>
+        static DeviceChoice_ILGPU _deviceChoice = new DeviceChoice_ILGPU( );
+        /// <summary>
+        /// The choice of the device for all ILGPU classes ( GPU, CPU ).
+        /// Set it before the first ILGPU object, they share one 'Accelerator'.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">the 'Accelerator' is already in use</exception>
+        public static DeviceChoice_ILGPU deviceChoice
+        {
+            get { return ( _deviceChoice ); }
+            set
+            {
+                if ( sharedAccelerator != null )
+                    throw new InvalidOperationException(
+                        $"MatrixILGPU.deviceChoice: the device '{sharedDevice?.Name}' is already in use, set the choice before the first ILGPU object" );
+                _deviceChoice = value;
+            }
+
+        }   // end: deviceChoice
+        /// <summary>
+        /// name and type of the chosen device, or "-" before the first ILGPU object
+        /// </summary>
+        public static string deviceName
+        {
+            get { return ( sharedDevice == null ? "-" : $"{sharedDevice.Name} ( {sharedDevice.AcceleratorType} )" ); }
+
+        }   // end: deviceName
 
         /// <summary>
         /// data of the matrix
@@ -213,7 +242,7 @@ namespace MatrixFFN.Tools
         {
             // ILGPU: starting the engine
             context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= context.GetPreferredDevice( false );
+            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             // minimal matrix [ 1 x 1 ]
@@ -334,7 +363,7 @@ namespace MatrixFFN.Tools
                     "( ( inX < 1 ) || ( inY < 0 ) )" );
             // ILGPU: starting the engine
             context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= context.GetPreferredDevice( false );
+            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             Random zufall = new();
@@ -463,7 +492,7 @@ namespace MatrixFFN.Tools
                     "( ( inX < 1 ) || ( inY < 0 ) )" );
             // ILGPU: starting the engine
             context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= context.GetPreferredDevice( false );
+            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             sizeX = inX;
@@ -582,7 +611,7 @@ namespace MatrixFFN.Tools
         {
             // ILGPU: starting the engine
             context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= context.GetPreferredDevice( false );
+            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
             accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
 
             sizeX = 1;
