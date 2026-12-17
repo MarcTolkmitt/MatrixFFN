@@ -20,6 +20,7 @@ using ILGPU;
 using ILGPU.Runtime;
 using MatrixFFN.Tools;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -35,7 +36,7 @@ namespace MatrixFFN
         /// created on: 01.12.26
         /// last edit: 17.12.26
         /// </summary>
-        Version version = new( "0.3.0" );
+        Version version = new( "0.3.1" );
         /// <summary>
         /// the example: dataset and network
         /// </summary>
@@ -45,9 +46,9 @@ namespace MatrixFFN
         /// </summary>
         FFN_Window? networkWindow;
         /// <summary>
-        /// the same window with 'FFN_ILGPU', created on the first use
+        /// the open windows with 'FFN_ILGPU', each on its own device ( 17.12.26 )
         /// </summary>
-        FFN_ILGPU_Window? networkWindowILGPU;
+        readonly List<FFN_ILGPU_Window> networkWindowsILGPU = new( );
 
         /// <summary>
         /// standard constructor
@@ -80,13 +81,12 @@ namespace MatrixFFN
                 networkWindow = null;
 
             }   // end: otherwise it would only hide
-            if ( networkWindowILGPU != null )
-            {   // otherwise it would only hide
-                networkWindowILGPU.isNowToEnd = true;
-                networkWindowILGPU.Close( );
-                networkWindowILGPU = null;
+            foreach ( FFN_ILGPU_Window window in networkWindowsILGPU.ToArray( ) )
+            {   // every window ends with its network ( 'Closed' takes it from the list )
+                window.isNowToEnd = true;
+                window.Close( );
 
-            }   // end: otherwise it would only hide
+            }   // end: every window ends with its network
 
         }   // end: private void Window_Closing
 
@@ -137,32 +137,6 @@ namespace MatrixFFN
             } );
 
         }   // end: MenuDevices_Click
-
-        /// <summary>
-        /// handler function -> MenuItem: chooses the ILGPU device ( 'Tag' = 'DeviceKind' ).
-        /// Only before the FFN_ILGPU window opens, all ILGPU objects share one device.
-        /// </summary>
-        /// <param name="sender">triggering UI-element</param>
-        /// <param name="e">send parameter from it</param>
-        private void MenuDevice_Click( object sender, RoutedEventArgs e )
-        {
-            DeviceKind kind = ( DeviceKind )int.Parse( ( string )( ( FrameworkElement )sender ).Tag );
-            try
-            {
-                MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( kind );
-                Display( $"ILGPU device choice: {kind}, used when the FFN_ILGPU window opens" );
-
-            }
-            catch ( InvalidOperationException ex )
-            {
-                Display( $"Error: {ex.Message}" );
-
-            }
-            menuDeviceAuto.IsChecked = ( MatrixILGPU.deviceChoice.kind == DeviceKind.Auto );
-            menuDeviceGPU.IsChecked = ( MatrixILGPU.deviceChoice.kind == DeviceKind.GPU );
-            menuDeviceCPU.IsChecked = ( MatrixILGPU.deviceChoice.kind == DeviceKind.CPU );
-
-        }   // end: MenuDevice_Click
 
         /// <summary>
         /// handler function -> MenuItem: new network
@@ -262,24 +236,28 @@ namespace MatrixFFN
         }   // end: MenuWindow_Click
 
         /// <summary>
-        /// handler function -> MenuItem: opens the network window with 'FFN_ILGPU'
+        /// handler function -> MenuItem: opens a new network window with 'FFN_ILGPU'
+        /// on the device of the menu item ( 'Tag' = 'DeviceKind', 17.12.26 ).
+        /// Every window has its own network and device, so several can run at the same time.
         /// </summary>
         /// <param name="sender">triggering UI-element</param>
         /// <param name="e">send parameter from it</param>
         private void MenuWindowILGPU_Click( object sender, RoutedEventArgs e )
         {
+            DeviceKind kind = ( DeviceKind )int.Parse( ( string )( ( FrameworkElement )sender ).Tag );
             try
             {
-                networkWindowILGPU ??= new FFN_ILGPU_Window { Owner = this };
-                networkWindowILGPU.Show( );
-                networkWindowILGPU.Activate( );
-                if ( menuDevice.IsEnabled )
-                {   // the device is in use now, it can not change any more
-                    menuDevice.IsEnabled = false;
-                    menuDevice.Header = $"ILGPU device: {MatrixILGPU.deviceName}";
-                    Display( $"ILGPU device: {MatrixILGPU.deviceName}" );
-
-                }   // end: the device is in use now, it can not change any more
+                // the lowest number of this device that no open window uses:
+                // after closing, the next window finds the saved network again
+                int number = 1;
+                while ( networkWindowsILGPU.Exists( w => w.networkName == $"FFN_ILGPU_{kind}_{number}.network" ) )
+                    number++;
+                FFN_ILGPU_Window window = new( new DeviceChoice_ILGPU( kind ), $"FFN_ILGPU_{kind}_{number}.network" ) { Owner = this };
+                networkWindowsILGPU.Add( window );
+                window.Closed += ( s, a ) => networkWindowsILGPU.Remove( window );
+                window.Show( );
+                window.Activate( );
+                Display( $"FFN_ILGPU window '{window.networkName}' on {window.deviceName}" );
 
             }
             catch ( Exception ex )

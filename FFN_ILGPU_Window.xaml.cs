@@ -48,7 +48,7 @@ namespace MatrixFFN
         /// created on: 15.12.26
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.3.1");
+        public Version version = new("0.3.2");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -110,6 +110,26 @@ namespace MatrixFFN
         /// </summary>
         Task? autoLoopTask;
         /// <summary>
+        /// the thread of "train" ( 17.12.26 ): the network is freed only after it
+        /// </summary>
+        Thread? trainThread;
+        /// <summary>
+        /// the device of this window ( 17.12.26 ), null: 'MatrixILGPU.deviceChoice'
+        /// </summary>
+        DeviceChoice_ILGPU? deviceOfWindow;
+        /// <summary>
+        /// the file name of the network of this window, without the directory ( 17.12.26 )
+        /// </summary>
+        public string networkName;
+        /// <summary>
+        /// name and type of the device of the network
+        /// </summary>
+        public string deviceName
+        {
+            get { return ( network.deviceName ); }
+
+        }   // end: deviceName
+        /// <summary>
         /// storage from UI for threads: epochs count
         /// </summary>
         int textBoxInputEpochs;
@@ -135,10 +155,30 @@ namespace MatrixFFN
         bool initCheck;
 
         /// <summary>
-        /// Constructor to init all the components ( UI ).
+        /// Constructor to init all the components ( UI ), on the device of
+        /// 'MatrixILGPU.deviceChoice' with the network file "FFN_ILGPU.network".
         /// </summary>
-        public FFN_ILGPU_Window() 
+        public FFN_ILGPU_Window() : this( null, "FFN_ILGPU.network" )
         {
+
+        }   // end: FFN_ILGPU_Window ( constructor )
+
+        /// <summary>
+        /// Constructor to init all the components ( UI ).
+        /// <para>Every window has its own network on its own device ( 17.12.26 ),
+        /// so several windows can calculate at the same time, e.g. one on the
+        /// GPU and one on the CPU.</para>
+        /// </summary>
+        /// <param name="device">the device, null: 'MatrixILGPU.deviceChoice'</param>
+        /// <param name="inNetworkName">the file name of the network, without the directory</param>
+        /// <exception cref="InvalidOperationException">the device does not exist</exception>
+        public FFN_ILGPU_Window( DeviceChoice_ILGPU? device, string inNetworkName )
+        {
+            // the device first: if it does not exist, nothing is created
+            if ( device != null )
+                MatrixILGPU.GetAccelerator( device.Value );
+            deviceOfWindow = device;
+            networkName = inNetworkName;
             InitializeComponent();
             ForwardUiSetStatusWorking( "Window is starting up...", 5 );
 
@@ -146,8 +186,9 @@ namespace MatrixFFN
                     ref _canvasNetLayers );
 
             workingDirectory = GetDirectory( );
-            string fullFileName = workingDirectory + "FFN_ILGPU.network";
-            network = new FFN_ILGPU( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
+            string fullFileName = workingDirectory + networkName;
+            network = new FFN_ILGPU( canvasTopicWindow_NetLayers.topicField, true, fullFileName, deviceOfWindow );
+            Title = $"{Title} - {networkName} - {network.deviceName}";
 
             SetLabelFileName();
             SetTextBoxNetLayers( canvasTopicWindow_NetLayers.workingTopic );
@@ -528,26 +569,28 @@ namespace MatrixFFN
         /// <param name="e"></param>
         private void _Window_Closing( object sender, System.ComponentModel.CancelEventArgs e )
         {
-            if ( !isNowToEnd )
-            {
-                // don't do anything ( event canceled )
-                e.Cancel = true;
-                // only hide the window
-                Hide();
+            // the window ends for real ( 17.12.26, not only hidden like 'FFN_Window' ):
+            // its network and the device are freed, a new window can take any device
+            // the automatic training ends with the window ( like the stop button )
+            isAutomatic = false;
+            canvasTopicWindow_NetLayers.isNowToEnd = true;
+            canvasTopicWindow_NetLayers.Close();
+            canvasChartWindow_Values.isNowToEnd = true;
+            canvasChartWindow_Values.Close();
+            canvasChartWindow_Errors.isNowToEnd = true;
+            canvasChartWindow_Errors.Close();
+            // the network is freed after the running work ( automatic, "train" ):
+            // freeing it while a thread still calculates crashed ( 17.12.26 )
+            Task? running = autoLoopTask;
+            Thread? training = trainThread;
+            FFN_ILGPU closingNetwork = network;
+            Task.Run( ( ) =>
+            {   // wait for the work, then free
+                running?.Wait( );
+                training?.Join( );
+                closingNetwork.Dispose( );
 
-            }
-            else
-            {
-                // the automatic training ends with the window ( like the stop button )
-                isAutomatic = false;
-                canvasTopicWindow_NetLayers.isNowToEnd = true;
-                canvasTopicWindow_NetLayers.Close();
-                canvasChartWindow_Values.isNowToEnd = true;
-                canvasChartWindow_Values.Close();
-                canvasChartWindow_Errors.isNowToEnd = true;
-                canvasChartWindow_Errors.Close();
-
-            }
+            } );   // end: wait for the work, then free
 
         }   // end: _Window_Closing
 
@@ -890,9 +933,9 @@ namespace MatrixFFN
             _initCheck.IsChecked = true;
             _datasetCheckParable.IsChecked = false;
             _datasetCheckLoad.IsChecked = false;
-            string fullFileName = GetDirectory() + "FFN_ILGPU.network";
+            string fullFileName = GetDirectory() + networkName;
             network.Dispose( );
-            network = new FFN_ILGPU( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
+            network = new FFN_ILGPU( canvasTopicWindow_NetLayers.topicField, true, fullFileName, deviceOfWindow );
             epochsTotal = 0;
 
             ForwardUiStatusCheckDone( "done creating the new network." );
@@ -1091,7 +1134,7 @@ namespace MatrixFFN
                 _buttonAutomatikTrainingStop.IsEnabled = false;
 
             }
-            Thread workIt = new Thread( ( ) =>
+            Thread workIt = trainThread = new Thread( ( ) =>
             {
                 if ( networkOK )
                 {

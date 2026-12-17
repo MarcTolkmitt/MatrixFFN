@@ -40,12 +40,24 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.4.0");
+        public Version version = new("1.4.1");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
         /// </summary>
         bool netLayers0IsLocal = false;
+        /// <summary>
+        /// ILGPU: the device of this network ( 17.12.26 ), all its matrices are on it
+        /// </summary>
+        ILGPU.Runtime.Accelerator accelerator;
+        /// <summary>
+        /// name and type of the device of this network
+        /// </summary>
+        public string deviceName
+        {
+            get { return ( $"{accelerator.Device.Name} ( {accelerator.AcceleratorType} )" ); }
+
+        }   // end: deviceName
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -242,13 +254,16 @@ namespace MatrixFFN
         /// <param name="layersIn">Ex.: layers = { 2, 3, 1 } or = { 3, 15, 7, 2 }</param>
         /// <param name="normalise">New: data normalization by 'DataNetILGPU'ing.</param>
         /// <param name="name">filename for the net</param>
-        public FFN_ILGPU( int[] layersIn, bool normalise, string name = "FFN_ILGPU.netz" )
+        /// <param name="device">the device ( 17.12.26 ), null: 'MatrixILGPU.deviceChoice'</param>
+        public FFN_ILGPU( int[] layersIn, bool normalise, string name = "FFN_ILGPU.netz", DeviceChoice_ILGPU? device = null )
         {
+            // ILGPU: the device of the network, before the first matrix
+            accelerator = ( device == null ) ? MatrixILGPU.DefaultAccelerator( ) : MatrixILGPU.GetAccelerator( device.Value );
             // simple initializations
             layersTopic = (int[])layersIn;
             layersNo = layersTopic.Length;
             fileName = (string)name;
-            targetT = new MatrixILGPU( 1, layersTopic[ layersNo - 1 ], 0 );
+            targetT = new MatrixILGPU( accelerator, 1, layersTopic[ layersNo - 1 ], 0 );
             normaliseData = normalise;
             dNetInput = new DataNetILGPU();
             dNetOutput = new DataNetILGPU( "out" );
@@ -277,12 +292,12 @@ namespace MatrixFFN
             deltaWeightsT = new MatrixILGPU[ layersNo - 1 ];
             for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
             {   // Info: the 'vectors' are transposed
-                weights[ pos ] = new MatrixILGPU(
+                weights[ pos ] = new MatrixILGPU( accelerator,
                     layersTopic[ pos ], layersTopic[ pos + 1 ], -1, 1 );
                 weightsT[ pos ] = MatrixILGPU.Transpose( weights[ pos ] );
-                weightsLearnrates[ pos ] = new MatrixILGPU(
+                weightsLearnrates[ pos ] = new MatrixILGPU( accelerator,
                     layersTopic[ pos ], layersTopic[ pos + 1 ], 1 );
-                deltaWeights[ pos ] = new MatrixILGPU(
+                deltaWeights[ pos ] = new MatrixILGPU( accelerator,
                     layersTopic[ pos ], layersTopic[ pos + 1 ], 0 );
                 deltaWeightsT[ pos ] = MatrixILGPU.Transpose( deltaWeights[ pos ] );
 
@@ -298,15 +313,15 @@ namespace MatrixFFN
             gradientT = new MatrixILGPU[ layersNo ];
             for ( int pos = 0; pos < layersNo; pos++ )
             {
-                biasT[ pos ] = new MatrixILGPU(
+                biasT[ pos ] = new MatrixILGPU( accelerator,
                     1, layersTopic[ pos ], -1, 1 );
-                learnRateT[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 0.1 );
-                learnRateTprev[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 0.1 );
-                netLayers[ pos ] = new MatrixILGPU( layersTopic[ pos ], 1, 0.0 );
+                learnRateT[ pos ] = new MatrixILGPU( accelerator, 1, layersTopic[ pos ], 0.1 );
+                learnRateTprev[ pos ] = new MatrixILGPU( accelerator, 1, layersTopic[ pos ], 0.1 );
+                netLayers[ pos ] = new MatrixILGPU( accelerator, layersTopic[ pos ], 1, 0.0 );
                 netLayersT[ pos ] = MatrixILGPU.Transpose( netLayers[ pos ] );
                 //gradientT[pos] = new MatrixILGPU(1, layersTopic[pos], 0);
                 gradientT[ pos ] = MatrixILGPU.Transpose( netLayers[ pos ] );
-                layersErrorT[ pos ] = new MatrixILGPU( 1, layersTopic[ pos ], 0 );
+                layersErrorT[ pos ] = new MatrixILGPU( accelerator, 1, layersTopic[ pos ], 0 );
 
             }
             // lists for errors and epochs
@@ -319,13 +334,16 @@ namespace MatrixFFN
         /// This constructor loads an already saved network.
         /// </summary>
         /// <param name="name">the files name</param>
-        public FFN_ILGPU( string name )
+        /// <param name="device">the device ( 17.12.26 ), null: 'MatrixILGPU.deviceChoice'</param>
+        public FFN_ILGPU( string name, DeviceChoice_ILGPU? device = null )
         {
+            // ILGPU: the device of the network, before the first matrix
+            accelerator = ( device == null ) ? MatrixILGPU.DefaultAccelerator( ) : MatrixILGPU.GetAccelerator( device.Value );
             // simple initializations
             layersTopic = new int[ 1 ];
             layersNo = layersTopic.Length;
             fileName = (string)name;
-            targetT = new MatrixILGPU( 1, layersTopic[ layersNo - 1 ], 0 );
+            targetT = new MatrixILGPU( accelerator, 1, layersTopic[ layersNo - 1 ], 0 );
             normaliseData = true;
             dNetInput = new DataNetILGPU();
             dNetOutput = new DataNetILGPU( "out" );
@@ -517,16 +535,16 @@ namespace MatrixFFN
             tempInt = reader.ReadInt32( );
             biasT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < biasT.Length; pos++ )
-                biasT[ pos ] = new MatrixILGPU( reader );
+                biasT[ pos ] = new MatrixILGPU( accelerator, reader );
             fileName = reader.ReadString( );
             tempInt = reader.ReadInt32( );
             deltaWeights = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < deltaWeights.Length; pos++ )
-                deltaWeights[ pos ] = new MatrixILGPU( reader );
+                deltaWeights[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             deltaWeightsT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < deltaWeightsT.Length; pos++ )
-                deltaWeightsT[ pos ] = new MatrixILGPU( reader );
+                deltaWeightsT[ pos ] = new MatrixILGPU( accelerator, reader );
             dNetOutput = new DataNetILGPU( reader );
             dNetInput = new DataNetILGPU( reader );
             epochsNumber = reader.ReadInt64( );
@@ -535,27 +553,27 @@ namespace MatrixFFN
             tempInt = reader.ReadInt32( );
             weights = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < weights.Length; pos++ )
-                weights[ pos ] = new MatrixILGPU( reader );
+                weights[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             weightsT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < weightsT.Length; pos++ )
-                weightsT[ pos ] = new MatrixILGPU( reader );
+                weightsT[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             gradientT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < gradientT.Length; pos++ )
-                gradientT[ pos ] = new MatrixILGPU( reader );
+                gradientT[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             learnRateT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < tempInt; pos++ )
-                learnRateT[ pos ] = new MatrixILGPU( reader );
+                learnRateT[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             netLayers = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < netLayers.Length; pos++ )
-                netLayers[ pos ] = new MatrixILGPU( reader );
+                netLayers[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             netLayersT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < netLayersT.Length; pos++ )
-                netLayersT[ pos ] = new MatrixILGPU( reader );
+                netLayersT[ pos ] = new MatrixILGPU( accelerator, reader );
             normaliseData = reader.ReadBoolean( );
             layersNo = reader.ReadInt32( );
             tempInt = reader.ReadInt32( );
@@ -565,8 +583,8 @@ namespace MatrixFFN
             tempInt = reader.ReadInt32( );
             layersErrorT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < layersErrorT.Length; pos++ )
-                layersErrorT[ pos ] = new MatrixILGPU( reader );
-            targetT = new MatrixILGPU( reader );
+                layersErrorT[ pos ] = new MatrixILGPU( accelerator, reader );
+            targetT = new MatrixILGPU( accelerator, reader );
             timePredict = reader.ReadString( );
             timeTrain = reader.ReadString( );
             timeFit = reader.ReadString( );
@@ -592,11 +610,11 @@ namespace MatrixFFN
             tempInt = reader.ReadInt32( );
             weightsLearnrates = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < weightsLearnrates.Length; pos++ )
-                weightsLearnrates[ pos ] = new MatrixILGPU( reader );
+                weightsLearnrates[ pos ] = new MatrixILGPU( accelerator, reader );
             tempInt = reader.ReadInt32( );
             learnRateTprev = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < learnRateTprev.Length; pos++ )
-                learnRateTprev[ pos ] = new MatrixILGPU( reader );
+                learnRateTprev[ pos ] = new MatrixILGPU( accelerator, reader );
             // end: using
 
         }   // end: LoadData
@@ -738,7 +756,7 @@ namespace MatrixFFN
                 inputData = NormInputArray( inputData );
             MatrixILGPU[] layersT = new MatrixILGPU[layersNo];
             layersT[ 0 ] =
-                MatrixILGPU.FromArrayTranspose( inputData );
+                MatrixILGPU.FromArrayTranspose( inputData, accelerator );
             // info: the layers are not initialized on a 'Predict'
             for ( int pos = 0; pos < ( layersT.Length - 1 ); pos++ )
             {
@@ -781,7 +799,7 @@ namespace MatrixFFN
                 inputData = NormInputArray( inputData );
             MatrixILGPU[] layersT = new MatrixILGPU[layersNo];
             layersT[ 0 ] =
-                MatrixILGPU.FromArrayTranspose( inputData );
+                MatrixILGPU.FromArrayTranspose( inputData, accelerator );
             // info: the layers are not initialized on a 'Predict'
             for ( int pos = 0; pos < ( layersT.Length - 1 ); pos++ )
             {
@@ -832,7 +850,7 @@ namespace MatrixFFN
             // forward the data into the input layer
             if ( !netLayers0IsLocal )
                 netLayers[ 0 ].Dispose( );
-            netLayers[ 0 ] = MatrixILGPU.FromArray( inputData );
+            netLayers[ 0 ] = MatrixILGPU.FromArray( inputData, accelerator );
             netLayers0IsLocal = false;
             MatrixILGPU.Transpose( netLayers[ 0 ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
@@ -846,7 +864,7 @@ namespace MatrixFFN
             }
             // the output data for the error correction
             targetT.Dispose( );
-            targetT = MatrixILGPU.FromArrayTranspose( outputData );
+            targetT = MatrixILGPU.FromArrayTranspose( outputData, accelerator );
 
             // first loop is writing the errors into 'gradientT'
             for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
@@ -1146,8 +1164,8 @@ namespace MatrixFFN
                         "( 'any' ( inputArray.Length != layersTopic[ 0 ] )" +
                         "\r\n|| 'any' ( outputArray.Length != layersTopic[ layersNo -1 ] ) )" );
 
-            learnRateT[ 0 ].MultiplySameSize( dNetInput.DataNetInit( dataInputArray ) );
-            learnRateT[ ( layersNo - 1 ) ].MultiplySameSize( dNetOutput.DataNetInit( dataOutputArray ) );
+            learnRateT[ 0 ].MultiplySameSize( dNetInput.DataNetInit( dataInputArray, accelerator ) );
+            learnRateT[ ( layersNo - 1 ) ].MultiplySameSize( dNetOutput.DataNetInit( dataOutputArray, accelerator ) );
 
             // learning values field is written for the speed
             for ( int pos = 0; pos < ( learnRateT.Length - 1 ); pos++ )
@@ -1396,17 +1414,17 @@ namespace MatrixFFN
                 if ( normaliseData )
                 {
                     localNetLayers0[ sampleN ] =
-                        MatrixILGPU.FromArray( localInputArrayFieldNormed[ sampleN ] );
+                        MatrixILGPU.FromArray( localInputArrayFieldNormed[ sampleN ], accelerator );
                     localtargetT[ sampleN ] =
-                        MatrixILGPU.FromArrayTranspose( localOutputArrayFieldNormed[ sampleN ] );
+                        MatrixILGPU.FromArrayTranspose( localOutputArrayFieldNormed[ sampleN ], accelerator );
 
                 }
                 else
                 {
                     localNetLayers0[ sampleN ] =
-                        MatrixILGPU.FromArray( localInputArrayField[ sampleN ] );
+                        MatrixILGPU.FromArray( localInputArrayField[ sampleN ], accelerator );
                     localtargetT[ sampleN ] =
-                        MatrixILGPU.FromArrayTranspose( localOutputArrayField[ sampleN ] );
+                        MatrixILGPU.FromArrayTranspose( localOutputArrayField[ sampleN ], accelerator );
 
                 }
 

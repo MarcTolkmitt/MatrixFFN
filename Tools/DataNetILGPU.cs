@@ -32,9 +32,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 06.07.2023
-        /// last edit: 15.12.26
+        /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.2.0");
+        public Version version = new("1.3.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -91,14 +91,15 @@ namespace MatrixFFN.Tools
         /// for the 'DataNet' ( normalization boundaries )
         /// </summary>
         /// <param name="dataArray">dataset for evaluation</param>
-        public MatrixILGPU DataNetInit( double[][] dataArray )
+        /// <param name="onAccelerator">the device of the network ( 17.12.26 ), null: the one of 'MatrixILGPU.deviceChoice'</param>
+        public MatrixILGPU DataNetInit( double[][] dataArray, ILGPU.Runtime.Accelerator? onAccelerator = null )
         {
 
             Clear();
 
             int batchSize = dataArray.Length;
             int featureSize = dataArray[0].Length;
-            MatrixILGPU lernRateT = new(1, featureSize, 0);
+            MatrixILGPU lernRateT = new( onAccelerator, 1, featureSize, 0);
 
             // for every feature it will be calculated...
             for ( int feature = 0; feature < featureSize; feature++ )

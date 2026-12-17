@@ -93,6 +93,8 @@ There is a demo programm for the whole project.
 
 **Update 17.12.2026 ( package 1.5.7 ):** the menu "Data / ILGPU device" chooses the device of the ILGPU classes ( "Auto": the first GPU that can calculate in `double`, else the CPU; "GPU"; "CPU" ). Choose it before opening the FFN_ILGPU window; afterwards it is locked and shows the device in use. "Show the ILGPU devices" tells which devices can not calculate in `double` and which `gpuNumber` each usable GPU has.
 
+**Update 17.12.2026 ( package 1.5.8 ):** the menu "Data / ILGPU device" is gone again. Instead the menu **'FFN'** has three items "Open an FFN_ILGPU window ( Auto / GPU / CPU )": every click opens a new **'FFN_ILGPU_Window'** with its own network on the chosen device, so one simulation can run on the CPU and another one on the GPU at the same time. The title shows the network file ( `FFN_ILGPU_<device>_<number>.network`, the lowest number that no open window uses ) and the device. Closing a window with X ends it for real: the automatic training stops, and the network frees its GPU memory after the running work.
+
 ### <u>4. FFN_DX</u>
 
 
@@ -108,11 +110,11 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 | File | Class | What it does |
 |-|-|-|
 | `Matrix.cs` | 'Matrix' 1.2.5 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
-| `MatrixILGPU.cs` | 'MatrixILGPU' 1.3.3 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and accelerator; `MatrixILGPU.deviceChoice` chooses the device, `MatrixILGPU.deviceName` shows it |
-| `DeviceChoice_ILGPU.cs` | 'DeviceChoice_ILGPU' 0.1 | the choice of the device for all ILGPU classes: `Auto` ( first GPU that can calculate in `double`, else the CPU ), `GPU` ( with `gpuNumber` among these GPUs, CUDA before OpenCL ) or `CPU`. Set it before the first ILGPU object, e.g. `MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( DeviceKind.CPU );` |
-| `Double_ILGPU.cs` | 'Double_ILGPU' 0.1.3 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add` |
-| `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.1.3 | the same for one `int`, e.g. for counters |
-| `String_ILGPU.cs` | 'String_ILGPU' 0.1.3 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.3.4 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ) |
+| `DeviceChoice_ILGPU.cs` | 'DeviceChoice_ILGPU' 0.1 | the choice of a device: `Auto` ( first GPU that can calculate in `double`, else the CPU ), `GPU` ( with `gpuNumber` among these GPUs, CUDA before OpenCL ) or `CPU`. As default for all ILGPU objects set it before the first one, e.g. `MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( DeviceKind.CPU );`; for one network give it to the constructor: `new FFN_ILGPU( layers, true, "cpu.network", new DeviceChoice_ILGPU( DeviceKind.CPU ) )` |
+| `Double_ILGPU.cs` | 'Double_ILGPU' 0.1.4 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add`. It can lie on a given accelerator |
+| `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.1.4 | the same for one `int`, e.g. for counters |
+| `String_ILGPU.cs` | 'String_ILGPU' 0.1.4 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
 
 The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays usable. Using the GPU-side afterwards throws an `ObjectDisposedException`. The shared context and accelerator stay for the other instances.
 
@@ -153,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.7, demo `MainWindow` 0.3.0, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.0, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.1, `Matrix` 1.2.5, `MatrixILGPU` 1.3.3, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.3. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.8, demo `MainWindow` 0.3.1, classes `FFN` 1.3.3, `FFN_ILGPU` 1.4.1, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.2, `Matrix` 1.2.5, `MatrixILGPU` 1.3.4, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -283,13 +285,36 @@ Measured on this computer ( Intel graphics without `double` ), each choice in it
 
 Not measured: the lines after `Show( )` that lock the menu and write the device into its header, because that needs the window really shown.
 
+**Update 17.12.2026 ( package 1.5.8 ):** this menu is replaced by "Several devices" below.
+
+#### Several devices ( package 1.5.8, 17.12.2026 )
+
+One accelerator per device instead of one for all: every 'FFN_ILGPU_Window' gets its network on the device of its menu item. Measured with the windows really shown, but outside the screen, not activated and not in the taskbar ( the foreground window was the same before and after ):
+
+| Case | result |
+|-|-|
+| `GetAccelerator` twice with "CPU" | the same accelerator; "Auto" gives it too on this computer |
+| `GetAccelerator` with "GPU" | `InvalidOperationException`: no GPU that can calculate in `double` |
+| `Multiply`, `AddMatrix`, `MS_Sum` with matrices on two accelerators | `InvalidOperationException` |
+| calculation on the second accelerator | the result lies there, value right ( 2 ) |
+| menu: "CPU" twice, "GPU", "Auto" | windows `FFN_ILGPU_CPU_1`, `FFN_ILGPU_CPU_2`; "GPU" gives "Error: ... no GPU ..." and no window; `FFN_ILGPU_Auto_1` |
+| two windows in the automatic training at the same time, 6 s | both learn, epochs 2 -> 14 |
+| X on the first window during the automatic training | the training ends after 1.5 s, the network frees its 32 GPU buffers, using it afterwards throws `ObjectDisposedException`, no crash |
+| the second window afterwards | learns on, epochs 18 -> 32 in 3 s |
+| "CPU" again | gets `FFN_ILGPU_CPU_1` again, so "Load" finds its saved network |
+| closing the main window | all windows closed, their training ended, GPU buffers 106 -> 10 |
+| comparison 'FFN' against 'FFN_ILGPU' ( 2-4-1, 2-10-8-1 ) | bit-identical |
+
+**Change of behaviour:** X on an 'FFN_ILGPU_Window' does not only hide it any more; a trained network that was not saved is gone. It is saved, as before, after "train" and with "Save".
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ).
-- Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it. **Update 17.12.2026 ( package 1.5.5 ):** the training now ends after the running generation ( table "The windows" ); the window still does not free the network.
+- Closing the 'FFN_ILGPU_Window' during the automatic training: the window closes without a crash, but the training thread goes on in the background. Freeing the network there ( `Dispose` ) crashed while the thread still worked, so the window does not do it. **Update 17.12.2026 ( package 1.5.5 ):** the training now ends after the running generation ( table "The windows" ); the window still does not free the network. **Update 17.12.2026 ( package 1.5.8 ):** the window frees it now, after the running work ( table "Several devices" ).
 - `Fit` with its random order and `Fit_LocalData` in the comparison.
 - Loading Excel data and the abort paths in the 'FFN_ILGPU_Window'.
 - A computer whose GPU can not calculate in `double` gets an `InternalCompilerException` from the ILGPU classes, because the device is chosen without checking that. **Update 17.12.2026 ( package 1.5.6 ):** fixed with `DeviceChoice_ILGPU`, measured on this computer ( table "The device" ). Not measured: a computer with a GPU that can calculate in `double`, and which number the dedicated graphics card gets on a computer that also has an on-board GPU with `double`. **Update 17.12.2026 ( package 1.5.7 ):** "Show the ILGPU devices" in the demo lists the `gpuNumber` of each usable GPU, so this can be read on such a computer.
+- A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
@@ -313,5 +338,6 @@ Not measured: the lines after `Show( )` that lock the menu and write the device 
 | 17.12.2026 | `99c7b6f` | `MatIl` becomes the text file `MatIl.cs.md` |
 | 17.12.2026 | `07a10b7` | closing the window ends the automatic training |
 | 17.12.2026 | `7a94f62` | `DeviceChoice_ILGPU`: choice of the device, only devices with `double` |
-| 17.12.2026 | ( this commit ) | menu "Data / ILGPU device" in the demo, "Show the ILGPU devices" marks devices without `double` and lists the `gpuNumber` |
+| 17.12.2026 | `8bf5b23` | menu "Data / ILGPU device" in the demo, "Show the ILGPU devices" marks devices without `double` and lists the `gpuNumber` |
+| 17.12.2026 | ( this commit ) | one accelerator per device, several 'FFN_ILGPU_Window' on their own device, X ends the window and frees its network |
 

@@ -38,7 +38,7 @@ namespace MatrixFFN.Tools
         /// created on: 17.12.26
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("0.1.3");
+        public Version version = new("0.1.4");
 
         /// <summary>
         /// ILGPU: highest level is the 'Context' ( GPU [ 0, ... ] )
@@ -73,10 +73,10 @@ namespace MatrixFFN.Tools
         /// </summary>
         public Integer_ILGPU( )
         {
-            // ILGPU: the engine shared with 'MatrixILGPU'
-            context = MatrixILGPU.sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = MatrixILGPU.sharedDevice ??= MatrixILGPU.deviceChoice.ChooseDevice( context );
-            accelerator = MatrixILGPU.sharedAccelerator ??= device.CreateAccelerator( context );
+            // ILGPU: the engine shared with 'MatrixILGPU' ( the 'Accelerator' of 'deviceChoice', 17.12.26 )
+            accelerator = MatrixILGPU.DefaultAccelerator( );
+            context = accelerator.Context;
+            device = accelerator.Device;
 
             value = 0;
             // creation of the data object on the GPU
@@ -91,10 +91,10 @@ namespace MatrixFFN.Tools
         /// <param name="inValue">the number</param>
         public Integer_ILGPU( int inValue )
         {
-            // ILGPU: the engine shared with 'MatrixILGPU'
-            context = MatrixILGPU.sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = MatrixILGPU.sharedDevice ??= MatrixILGPU.deviceChoice.ChooseDevice( context );
-            accelerator = MatrixILGPU.sharedAccelerator ??= device.CreateAccelerator( context );
+            // ILGPU: the engine shared with 'MatrixILGPU' ( the 'Accelerator' of 'deviceChoice', 17.12.26 )
+            accelerator = MatrixILGPU.DefaultAccelerator( );
+            context = accelerator.Context;
+            device = accelerator.Device;
 
             value = inValue;
             // creation of the data object on the GPU

@@ -57,7 +57,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.3.3");
+        public Version version = new("1.3.4");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -107,6 +107,72 @@ namespace MatrixFFN.Tools
             get { return ( sharedDevice == null ? "-" : $"{sharedDevice.Name} ( {sharedDevice.AcceleratorType} )" ); }
 
         }   // end: deviceName
+        /// <summary>
+        /// ILGPU: one 'Accelerator' per device ( 17.12.26 ), created at the first use
+        /// of the device and shared by all ILGPU objects on it
+        /// </summary>
+        static readonly Dictionary<Device, Accelerator> acceleratorsOfDevices = new( );
+        /// <summary>
+        /// guards 'sharedContext', 'sharedDevice', 'sharedAccelerator' and 'acceleratorsOfDevices'
+        /// </summary>
+        static readonly object engineLock = new( );
+
+        /// <summary>
+        /// The 'Accelerator' of a chosen device, for ILGPU objects on this device
+        /// ( e.g. 'new MatrixILGPU( accelerator, 3, 3, 0 )' ). Every device gets one
+        /// 'Accelerator', created at the first call and kept until the program ends.
+        /// So several networks can calculate on different devices at the same time.
+        /// </summary>
+        /// <param name="choice">the choice of the device</param>
+        /// <returns>the 'Accelerator' of the device</returns>
+        /// <exception cref="InvalidOperationException">the chosen device does not exist</exception>
+        public static Accelerator GetAccelerator( DeviceChoice_ILGPU choice )
+        {
+            lock ( engineLock )
+            {
+                sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
+                Device chosen = choice.ChooseDevice( sharedContext );
+                if ( !acceleratorsOfDevices.TryGetValue( chosen, out Accelerator? found ) )
+                {   // first use of this device
+                    found = chosen.CreateAccelerator( sharedContext );
+                    acceleratorsOfDevices[ chosen ] = found;
+
+                }   // end: first use of this device
+                return ( found );
+
+            }
+
+        }   // end: GetAccelerator
+
+        /// <summary>
+        /// The 'Accelerator' of 'deviceChoice', used by every ILGPU object
+        /// created without an 'Accelerator'.
+        /// </summary>
+        /// <returns>the 'Accelerator' of 'deviceChoice'</returns>
+        internal static Accelerator DefaultAccelerator( )
+        {
+            lock ( engineLock )
+            {
+                if ( sharedAccelerator == null )
+                {   // first ILGPU object without an 'Accelerator'
+                    sharedAccelerator = GetAccelerator( deviceChoice );
+                    sharedDevice = sharedAccelerator.Device;
+
+                }   // end: first ILGPU object without an 'Accelerator'
+                return ( sharedAccelerator );
+
+            }
+
+        }   // end: DefaultAccelerator
+
+        /// <summary>
+        /// ILGPU: the 'Accelerator' this 'MatrixILGPU' is on ( 17.12.26 )
+        /// </summary>
+        public Accelerator acceleratorUsed
+        {
+            get { return ( accelerator ); }
+
+        }   // end: acceleratorUsed
 
         /// <summary>
         /// data of the matrix
@@ -236,14 +302,23 @@ namespace MatrixFFN.Tools
         // -----------------------------------        the constructors
 
         /// <summary>
-        /// parameterless constructor 
+        /// parameterless constructor, on the device of 'deviceChoice'
         /// </summary>
-        public MatrixILGPU( )
+        public MatrixILGPU( ) : this( ( Accelerator? )null )
         {
-            // ILGPU: starting the engine
-            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
-            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
+
+        }   // end: MatrixILGPU ( constructor )
+
+        /// <summary>
+        /// parameterless constructor
+        /// </summary>
+        /// <param name="onAccelerator">the device ( 'GetAccelerator' ), null: the one of 'deviceChoice'</param>
+        public MatrixILGPU( Accelerator? onAccelerator )
+        {
+            // ILGPU: starting the engine ( the given 'Accelerator' or the one of 'deviceChoice', 17.12.26 )
+            accelerator = onAccelerator ?? DefaultAccelerator( );
+            context = accelerator.Context;
+            device = accelerator.Device;
 
             // minimal matrix [ 1 x 1 ]
             sizeX = 1;
@@ -353,7 +428,22 @@ namespace MatrixFFN.Tools
         /// <param name="inY">Y-size of the 'MatrixILGPU'</param>
         /// <param name="min">lower threshold for the random numbers</param>
         /// <param name="max">upper threshold for the random numbers</param>
-        public MatrixILGPU( int inX, int inY, double min = -1, double max = 1 )
+        public MatrixILGPU( int inX, int inY, double min = -1, double max = 1 ) : this( null, inX, inY, min, max )
+        {
+
+        }   // end: MatrixILGPU ( constructor )
+
+        /// <summary>
+        /// constructor, filling the 'MatrixILGPU' with random
+        /// values between [ -1, 1 ].
+        /// <para>You can use your own spans.</para>
+        /// </summary>
+        /// <param name="onAccelerator">the device ( 'GetAccelerator' ), null: the one of 'deviceChoice'</param>
+        /// <param name="inX">X-size of the 'MatrixILGPU'</param>
+        /// <param name="inY">Y-size of the 'MatrixILGPU'</param>
+        /// <param name="min">lower threshold for the random numbers</param>
+        /// <param name="max">upper threshold for the random numbers</param>
+        public MatrixILGPU( Accelerator? onAccelerator, int inX, int inY, double min = -1, double max = 1 )
         {
             // ILGPU ends the whole process with an X-size 0 ( 'Environment.FailFast' ), so check first
             // ( Y-size 0 works and is used as placeholder, e.g. 'FFN_ILGPU( string name )' )
@@ -361,10 +451,10 @@ namespace MatrixFFN.Tools
                 throw new ArgumentException(
                     $"MatrixILGPU: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
                     "( ( inX < 1 ) || ( inY < 0 ) )" );
-            // ILGPU: starting the engine
-            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
-            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
+            // ILGPU: starting the engine ( the given 'Accelerator' or the one of 'deviceChoice', 17.12.26 )
+            accelerator = onAccelerator ?? DefaultAccelerator( );
+            context = accelerator.Context;
+            device = accelerator.Device;
 
             Random zufall = new();
 
@@ -482,7 +572,20 @@ namespace MatrixFFN.Tools
         /// <param name="inX">X-size of the 'MatrixILGPU'</param>
         /// <param name="inY">Y-size of the 'MatrixILGPU'</param>
         /// <param name="val">your element value</param>
-        public MatrixILGPU( int inX, int inY, double val )
+        public MatrixILGPU( int inX, int inY, double val ) : this( null, inX, inY, val )
+        {
+
+        }   // end: MatrixILGPU ( constructor )
+
+        /// <summary>
+        /// constructor setting a special value for all elements.
+        /// <para>The fastest done is the zero-matrix.</para>
+        /// </summary>
+        /// <param name="onAccelerator">the device ( 'GetAccelerator' ), null: the one of 'deviceChoice'</param>
+        /// <param name="inX">X-size of the 'MatrixILGPU'</param>
+        /// <param name="inY">Y-size of the 'MatrixILGPU'</param>
+        /// <param name="val">your element value</param>
+        public MatrixILGPU( Accelerator? onAccelerator, int inX, int inY, double val )
         {
             // ILGPU ends the whole process with an X-size 0 ( 'Environment.FailFast' ), so check first
             // ( Y-size 0 works and is used as placeholder, e.g. 'FFN_ILGPU( string name )' )
@@ -490,10 +593,10 @@ namespace MatrixFFN.Tools
                 throw new ArgumentException(
                     $"MatrixILGPU: X-size must be at least 1, Y-size at least 0 ( given [ {inX}, {inY} ] ), Abort!",
                     "( ( inX < 1 ) || ( inY < 0 ) )" );
-            // ILGPU: starting the engine
-            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
-            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
+            // ILGPU: starting the engine ( the given 'Accelerator' or the one of 'deviceChoice', 17.12.26 )
+            accelerator = onAccelerator ?? DefaultAccelerator( );
+            context = accelerator.Context;
+            device = accelerator.Device;
 
             sizeX = inX;
             sizeY = inY;
@@ -607,12 +710,23 @@ namespace MatrixFFN.Tools
         /// and initializes himself with them.
         /// </summary>
         /// <param name="reader">a 'BinaryReader'</param>
-        public MatrixILGPU( BinaryReader reader )
+        public MatrixILGPU( BinaryReader reader ) : this( null, reader )
         {
-            // ILGPU: starting the engine
-            context = sharedContext ??= Context.Create( b => b.Default( ).EnableAlgorithms( ) );
-            device = sharedDevice ??= deviceChoice.ChooseDevice( context );
-            accelerator = sharedAccelerator ??= device.CreateAccelerator( context );
+
+        }   // end: MatrixILGPU ( constructor )
+
+        /// <summary>
+        /// This constructor loads his data from a BinaryReader
+        /// and initializes himself with them.
+        /// </summary>
+        /// <param name="onAccelerator">the device ( 'GetAccelerator' ), null: the one of 'deviceChoice'</param>
+        /// <param name="reader">a 'BinaryReader'</param>
+        public MatrixILGPU( Accelerator? onAccelerator, BinaryReader reader )
+        {
+            // ILGPU: starting the engine ( the given 'Accelerator' or the one of 'deviceChoice', 17.12.26 )
+            accelerator = onAccelerator ?? DefaultAccelerator( );
+            context = accelerator.Context;
+            device = accelerator.Device;
 
             sizeX = 1;
             sizeY = 1;
@@ -725,7 +839,7 @@ namespace MatrixFFN.Tools
         {
             CheckDisposed( this );
             SynchronizeCPU( );
-            MatrixILGPU temp = new( sizeX, sizeY, 0 );
+            MatrixILGPU temp = new( accelerator, sizeX, sizeY, 0 );
             Array.Copy( data, temp.data, data.Length );
             temp.dataIl.CopyFromCPU( temp.data );
             temp.fileName = fileName;
@@ -818,7 +932,7 @@ namespace MatrixFFN.Tools
         public static MatrixILGPU AddScalar( MatrixILGPU matrix, double value )
         {
             CheckDisposed( matrix );
-            MatrixILGPU temp = new( matrix.sizeX, matrix.sizeY, 0 );
+            MatrixILGPU temp = new( matrix.accelerator, matrix.sizeX, matrix.sizeY, 0 );
 
             matrix.actionAddScalar_static(
                 matrix.dataIl.Extent.ToIntIndex(),
@@ -944,7 +1058,7 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU.AddMatrix: different sizes of the matrices, Abort!",
                         "( ( m1.sizeX != m2.sizeX ) || ( m1.sizeY != m2.sizeY ) )" );
 
-            MatrixILGPU temp = new( m1.sizeX, m1.sizeY, 0 );
+            MatrixILGPU temp = new( m1.accelerator, m1.sizeX, m1.sizeY, 0 );
 
             m1.actionAddMatrix_static(
                 m1.dataIl.Extent.ToIntIndex(),
@@ -1066,7 +1180,7 @@ namespace MatrixFFN.Tools
         public static MatrixILGPU SubtractScalar( MatrixILGPU matrix, double value )
         {
             CheckDisposed( matrix );
-            MatrixILGPU temp = new( matrix.sizeX, matrix.sizeY, 0 );
+            MatrixILGPU temp = new( matrix.accelerator, matrix.sizeX, matrix.sizeY, 0 );
 
             matrix.actionAddScalar_static(
                 matrix.dataIl.Extent.ToIntIndex(),
@@ -1173,7 +1287,7 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU.SubtractMatrix: different sizes of the matrices, Abort!",
                         "shape( m1 ) != shape( m2 )" );
 
-            MatrixILGPU temp = new( m1.sizeX, m1.sizeY, 0 );
+            MatrixILGPU temp = new( m1.accelerator, m1.sizeX, m1.sizeY, 0 );
 
             m1.actionSubtractMatrix_static(
                 m1.dataIl.Extent.ToIntIndex(),
@@ -1277,7 +1391,7 @@ namespace MatrixFFN.Tools
         public static MatrixILGPU Transpose( MatrixILGPU m )
         {
             CheckDisposed( m );
-            MatrixILGPU temp = new( m.sizeY, m.sizeX, 0 );
+            MatrixILGPU temp = new( m.accelerator, m.sizeY, m.sizeX, 0 );
 
             m.actionTranspose_static(
                 m.dataIl.Extent.ToIntIndex(),
@@ -1375,7 +1489,7 @@ namespace MatrixFFN.Tools
         public static MatrixILGPU MultiplyScalar( MatrixILGPU source, double value )
         {
             CheckDisposed( source );
-            MatrixILGPU target = new(source.sizeX, source.sizeY, 0);
+            MatrixILGPU target = new( source.accelerator, source.sizeX, source.sizeY, 0);
 
             source.actionMultiplyScalar_static(
                 source.dataIl.Extent.ToIntIndex(),
@@ -1503,7 +1617,7 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU.MultiplySameSize: incompatible sizes of the two matrices, Abort!",
                         "shape( m1 ) != shape( m2 )" );
 
-            MatrixILGPU target = new( m1.sizeX, m1.sizeY, 0 );
+            MatrixILGPU target = new( m1.accelerator, m1.sizeX, m1.sizeY, 0 );
 
             m1.actionMultiplySameSize_static(
                 m1.dataIl.Extent.ToIntIndex(),
@@ -1600,7 +1714,7 @@ namespace MatrixFFN.Tools
                     "MatrixILGPU.Multiply: relational side of both 'MatrixILGPU's must be the same, Abort!",
                         "m1.sizeX != m2.sizeY" );
  
-            MatrixILGPU target = new(m2.sizeX, m1.sizeY, 0);
+            MatrixILGPU target = new( m1.accelerator, m2.sizeX, m1.sizeY, 0);
 
             m1.actionMultiply_static(
                 target.dataIl.Extent.ToIntIndex(),
@@ -1742,7 +1856,7 @@ namespace MatrixFFN.Tools
         public static MatrixILGPU ToSigmoid( MatrixILGPU source )
         {
             CheckDisposed( source );
-            MatrixILGPU target = new( source.sizeX, source.sizeY, 0 );
+            MatrixILGPU target = new( source.accelerator, source.sizeX, source.sizeY, 0 );
 
             source.actionToSigmoid_static(
                 source.dataIl.Extent.ToIntIndex(),
@@ -1817,7 +1931,7 @@ namespace MatrixFFN.Tools
         public MatrixILGPU DeriveSigmoid( )
         {
             CheckDisposed( this );
-            MatrixILGPU target = new(sizeX, sizeY, 0);
+            MatrixILGPU target = new( accelerator, sizeX, sizeY, 0);
 
             actionDeriveSigmoid_any(
                 dataIl.Extent.ToIntIndex(),
@@ -1862,7 +1976,7 @@ namespace MatrixFFN.Tools
         public static MatrixILGPU DeriveSigmoid( MatrixILGPU sigMatrix )
         {
             CheckDisposed( sigMatrix );
-            MatrixILGPU target = new(sigMatrix.sizeX, sigMatrix.sizeY, 0);
+            MatrixILGPU target = new( sigMatrix.accelerator, sigMatrix.sizeX, sigMatrix.sizeY, 0);
 
             sigMatrix.actionDeriveSigmoid_any(
                 sigMatrix.dataIl.Extent.ToIntIndex(),
@@ -1922,7 +2036,7 @@ namespace MatrixFFN.Tools
         {
             CheckDisposed( this );
             // the sum is collected on the GPU in the field 'sum', the root is taken on the CPU
-            sum ??= new( );
+            sum ??= new( 0, accelerator );
             MS_Sum( this, sum );
 
             double sqrtSum = sum.value;
@@ -2004,6 +2118,9 @@ namespace MatrixFFN.Tools
         public static void MS_Sum( MatrixILGPU matrixILGPU, Double_ILGPU target )
         {
             CheckDisposed( matrixILGPU );
+            if ( target.acceleratorUsed != matrixILGPU.accelerator )
+                throw new InvalidOperationException(
+                    $"MatrixILGPU.MS_Sum: the target number is on another device ( '{target.acceleratorUsed.Name}', the matrix on '{matrixILGPU.accelerator.Name}' ), Abort!" );
             // the sum starts with 0 on the GPU
             target.value = 0;
             target.SynchronizeGPU( );
@@ -2076,10 +2193,11 @@ namespace MatrixFFN.Tools
         /// </para>
         /// </summary>
         /// <param name="doubles">input field</param>
+        /// <param name="onAccelerator">the device ( 'GetAccelerator' ), null: the one of 'deviceChoice'</param>
         /// <returns>the new 'MatrixILGPU'</returns>
-        public static MatrixILGPU FromArray( double[] doubles )
+        public static MatrixILGPU FromArray( double[] doubles, Accelerator? onAccelerator = null )
         {
-            MatrixILGPU temp = new(doubles.Length, 1, 0);
+            MatrixILGPU temp = new( onAccelerator, doubles.Length, 1, 0);
             for ( int pos = 0; pos < doubles.Length; pos++ )
                 temp.data[ pos, 0 ] = doubles[ pos ];
             temp.SynchronizeGPU();
@@ -2118,10 +2236,11 @@ namespace MatrixFFN.Tools
         /// </para>
         /// </summary>
         /// <param name="doubles">input field</param>
+        /// <param name="onAccelerator">the device ( 'GetAccelerator' ), null: the one of 'deviceChoice'</param>
         /// <returns>the new 'MatrixILGPU'</returns>
-        public static MatrixILGPU FromArrayTranspose( double[] doubles )
+        public static MatrixILGPU FromArrayTranspose( double[] doubles, Accelerator? onAccelerator = null )
         {
-            MatrixILGPU temp = new(1, doubles.Length, 0);
+            MatrixILGPU temp = new( onAccelerator, 1, doubles.Length, 0);
             for ( int pos = 0; pos < doubles.Length; pos++ )
                 temp.data[ 0, pos ] = doubles[ pos ];
             temp.SynchronizeGPU( );
@@ -2328,12 +2447,18 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// Throws an 'ObjectDisposedException', if one of the given
         /// matrices was disposed: its GPU-side is gone.
+        /// Throws an 'InvalidOperationException', if they are not all on the
+        /// same device ( 17.12.26 ): a kernel can not read the GPU-side of another device.
         /// </summary>
         /// <param name="matrices">the matrices used by the calling function</param>
         static void CheckDisposed( params MatrixILGPU[ ] matrices )
         {
             foreach ( MatrixILGPU matrix in matrices )
                 ObjectDisposedException.ThrowIf( matrix.isDisposed, matrix );
+            foreach ( MatrixILGPU matrix in matrices )
+                if ( matrix.accelerator != matrices[ 0 ].accelerator )
+                    throw new InvalidOperationException(
+                        $"MatrixILGPU: the matrices are on different devices ( '{matrices[ 0 ].accelerator.Name}' and '{matrix.accelerator.Name}' ), Abort!" );
 
         }   // end: CheckDisposed
 
