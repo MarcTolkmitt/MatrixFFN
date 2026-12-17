@@ -40,7 +40,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 17.12.26
         /// </summary>
-        public Version version = new("1.4.1");
+        public Version version = new("1.4.2");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -1355,6 +1355,18 @@ namespace MatrixFFN
                     "FFN_ILGPU.LoadDataFromExcel: data has to fit to the network layers, Abort!",
                         "( ( ins != layersTopic[ 0 ] )" +
                         "\n|| ( outs != layersTopic[ layersNo - 1 ] ) )" );
+
+            // every row must hold exactly the inputs and outputs of the network ( 17.12.26 ),
+            // otherwise 'PartArray' fails or takes wrong columns without a message
+            if ( doubles.Length == 0 )
+                throw new ArgumentException(
+                    "FFN_ILGPU.LoadDataFromExcel: no data rows in the sheet, Abort!",
+                    "( doubles.Length == 0 )" );
+            for ( int row = 0; row < doubles.Length; row++ )
+                if ( doubles[ row ].Length != ins + outs )
+                    throw new ArgumentException(
+                        $"FFN_ILGPU.LoadDataFromExcel: data row {row + 1} has {doubles[ row ].Length} values, the network needs {ins} inputs + {outs} outputs = {ins + outs}, Abort!",
+                        "( doubles[ row ].Length != ins + outs )" );
 
             //PartsNums( headers, ref ins, ref outs );
             localInputArrayField = new double[ doubles.Length ][];

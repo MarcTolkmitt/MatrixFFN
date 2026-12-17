@@ -155,7 +155,7 @@ https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
 ### <u>Appendix: tests and test history</u>
 
-State: package 1.5.10, demo `MainWindow` 0.3.1, classes `FFN` 1.4.0, `FFN_ILGPU` 1.4.1, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.2, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.11, demo `MainWindow` 0.3.1, classes `FFN` 1.4.1, `FFN_ILGPU` 1.4.2, `FFN_Window` 1.3.0, `FFN_ILGPU_Window` 0.3.2, `Matrix` 1.2.5, `MatrixILGPU` 1.3.5, `DataNetILGPU` 1.3.0, `DeviceChoice_ILGPU` 0.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.4. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU. **Update 17.12.2026 ( package 1.5.6 ):** since `DeviceChoice_ILGPU` the library itself falls back to the CPU accelerator on such a computer.
 
@@ -307,6 +307,19 @@ One accelerator per device instead of one for all: every 'FFN_ILGPU_Window' gets
 
 **Change of behaviour:** X on an 'FFN_ILGPU_Window' does not only hide it any more; a trained network that was not saved is gone. It is saved, as before, after "train" and with "Save".
 
+#### Loading from Excel checks the columns ( package 1.5.11, 17.12.2026 )
+
+`LoadDataFromExcel` checked only that inputs and outputs fit to the network, not that the sheet really has that many columns. Now both networks throw an `ArgumentException` naming the row, if a row does not hold exactly inputs + outputs values or if there is no data row; the loaded data stay as they were. Measured with an Excel file of 21 rows with 3 values each, no header line:
+
+| Case | before | after |
+|-|-|-|
+| network wants 2 + 1 = 3 columns | loaded right, first pattern ( -10; -10 ) -> 100 | the same |
+| network wants 3 + 1 = 4 columns | 'FFN': `IndexOutOfRangeException`, data half overwritten; 'FFN_ILGPU': success, the output column became a third input, the output empty | `ArgumentException` "data row 1 has 3 values, the network needs 3 inputs + 1 outputs = 4" |
+| network wants 1 + 1 = 2 columns | both: success, the second input column became the output, the third column was dropped without a message | `ArgumentException` "... needs 1 inputs + 1 outputs = 2" |
+| Excel processes 10 s after all loads | 0 | 0 |
+
+Not measured: an empty sheet, the way with a header line, the message in the window.
+
 #### Synchronize by hand ( package 1.5.9, 17.12.2026 )
 
 The 29 calls of `accelerator.Synchronize( )` directly after the kernels are removed: a kernel call only gives the order to the device, the CPU waits when it fetches the CPU-side ( `SynchronizeCPU( )`, `CopyToCPU` wait for the kernels before them ). Measured on the CPU accelerator, the old and the new version alternating:
@@ -355,5 +368,6 @@ On the CPU accelerator the times overlap, there is no measurable gain. On a grap
 | 17.12.2026 | `8bf5b23` | menu "Data / ILGPU device" in the demo, "Show the ILGPU devices" marks devices without `double` and lists the `gpuNumber` |
 | 17.12.2026 | `d7f13d3` | one accelerator per device, several 'FFN_ILGPU_Window' on their own device, X ends the window and frees its network |
 | 17.12.2026 | `e6a99ec` | no `accelerator.Synchronize( )` after each kernel, the CPU-side is synchronized by hand |
-| 17.12.2026 | ( this commit ) | 'FFN.LoadDataFromExcel' does not write `System.Double[]` to the console per row any more ( a debugging fragment ); measured with an Excel file of 21 rows: 21 lines before, none after, the same data loaded, Excel ended |
+| 17.12.2026 | `976ad24` | 'FFN.LoadDataFromExcel' does not write `System.Double[]` to the console per row any more ( a debugging fragment ); measured with an Excel file of 21 rows: 21 lines before, none after, the same data loaded, Excel ended |
+| 17.12.2026 | ( this commit ) | loading from Excel checks the number of columns in both networks |
 
