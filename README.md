@@ -81,13 +81,7 @@ will lead to an 'Action' being evoked using the kernel
 
 Here you can see the code's beauty. Originally there is a loop used for a position that is not there for the kernel as it is in position as part of the threadgroup running the kernel on the GPU. These positional reductions are the power for the kernels fulfilling matrix calculations for the **'Matrix_ILGPU'**-class.
 
-**Update 17.12.2026 ( package 1.5.0 ):** a kernel can give back a result only into memory on the GPU. For single values there are three small twins of **'MatrixILGPU'** in `MatrixFFN.Tools`, each with a CPU-side `value`, a GPU-side and `SynchronizeCPU( )` / `SynchronizeGPU( )` like the matrix:
-
-- **'Double_ILGPU'**: one `double`, used by `MS_Sum`, which now adds up on the GPU.
-- **'Integer_ILGPU'**: one `int`, e.g. for counters.
-- **'String_ILGPU'**: a text as UTF-8 bytes on the GPU ( a base for searching in texts with a kernel ); `CharIndex( byteIndex )` gives the character position of a byte position.
-
-They use the same ILGPU context and accelerator as all 'MatrixILGPU' instances. **'MatrixILGPU'** and the three small classes are `IDisposable` now: `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays. Using the GPU-side afterwards throws an `ObjectDisposedException`.
+**Update 17.12.2026 ( package 1.5.0 ):** the classes of the calculation, 'Matrix' and 'MatrixILGPU' with their new small twins for single values, are listed in chapter 5, the toolbox.
 
 ### <u>3.Demo programm</u>
 
@@ -95,15 +89,66 @@ There is a demo programm for the whole project.
 
 **Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo programm ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
 
-### <u>4.Donations</u>
+### <u>4. FFN_DX</u>
+
+
+
+
+
+### <u>5. die Toolsbox: Matrix und mehr</u>
+
+All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. They are made for the networks, but every class can be used on its own.
+
+**The calculation**
+
+| File | Class | What it does |
+|-|-|-|
+| `Matrix.cs` | 'Matrix' 1.2.5 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.3.1 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context and accelerator |
+| `Double_ILGPU.cs` | 'Double_ILGPU' 0.1.1 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add` |
+| `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.1.1 | the same for one `int`, e.g. for counters |
+| `String_ILGPU.cs` | 'String_ILGPU' 0.1.1 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
+
+The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays usable. Using the GPU-side afterwards throws an `ObjectDisposedException`. The shared context and accelerator stay for the other instances.
+
+```c#
+    using MatrixILGPU m = new( 3, 2, 1.5 );     // GPU-side is created with the matrix
+    m.AddScalar( 1 );                           // kernel on the GPU
+    double error = m.MS_Sum( );                 // sum on the GPU into a 'Double_ILGPU', root on the CPU
+    m.SynchronizeCPU( );                        // only now 'data' holds the result of 'AddScalar'
+```
+
+**The data**
+
+| File | Class | What it does |
+|-|-|-|
+| `Pattern.cs` | 'Pattern' 1.0.11 | normalizes one feature onto [ 0.25, 0.75 ] inside the sigmoid range and back, so the network can still correct errors at the edges |
+| `DataNet.cs` | 'DataNet' 1.1.0 | one 'Pattern' per feature of the input resp. output layer: normalizes whole datasets for 'FFN' forwards and back, saved with the network |
+| `DataNetILGPU.cs` | 'DataNetILGPU' 1.2.0 | the same for 'FFN_ILGPU' |
+
+**The display and helpers**
+
+| File | Class | What it does |
+|-|-|-|
+| `CanvasChart.cs` | 'CanvasChart' 1.0.17 | up to two lines of data, scaled into a given 'Canvas'; points can stay unconnected, the view can be cut to the last values |
+| `CanvasTopic.cs` | 'CanvasTopic' 1.1.0 | draws the structure of the network ( layers and connections ) into a given 'Canvas' |
+| `CanvasWindow.xaml` | 'CanvasWindow' 1.0.6 | a bigger window for both diagrams |
+| `StopWatch.cs` | 'StopWatch' 1.0.9 | wrapper of 'Stopwatch' with formatted output |
+| `Message.cs` | 'Message' 0.1 | short way to a 'MessageBox', without an instance |
+
+
+
+
+
+### <u>9.Donations</u>
 
 You can if you want donate to me. I always can use it, thank you.
 
 https://www.paypal.com/ncp/payment/LN9JZTFMZS3NW
 
-### <u>5.Appendix: tests and test history</u>
+### <u>Appendix: tests and test history</u>
 
-State: package 1.5.1, classes `FFN` 1.3.3, `FFN_ILGPU` 1.3.5, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.2.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.1. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
+State: package 1.5.2, classes `FFN` 1.3.3, `FFN_ILGPU` 1.3.5, `FFN_Window` 1.2.2, `FFN_ILGPU_Window` 0.2.3, `Matrix` 1.2.5, `MatrixILGPU` 1.3.1, `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` 0.1.1. All tests below were run between 15.12.2026 and 17.12.2026 as console programs against the built DLL. The windows were created but never shown, the buttons were called like a click. Every finding was measured before and after its correction, and every test has a counter-check that has to show a difference.
 
 **Measuring environment:** Intel Core 5 120U, 16 GB, Windows 11, .NET 11. The graphics of this computer can not calculate in `double`, so the ILGPU classes were measured on the ILGPU CPU accelerator ( a copy with `GetPreferredDevice( true )` instead of `false` ). The library itself is unchanged and still prefers the GPU.
 
