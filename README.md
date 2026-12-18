@@ -108,6 +108,8 @@ Why DirectX: every graphics card under Windows comes with a Direct3D 12 driver, 
 - `data` is the CPU-side; the kernels are recorded and run when the CPU-side is needed ( `SynchronizeCPU( )`, `ToArray`, `MS_Sum`, saving ), like 'MatrixILGPU' since package 1.5.9,
 - one shared device per program, `MatrixDX.deviceChoice` chooses it ( `DeviceChoice_DX` ), `Dispose( )` frees the GPU-side.
 
+**Update 18.12.2026 ( package 1.6.3 ):** 'MatrixDX' can be used alone as a mathematical DLL, without 'FFN_DX': a 'MatrixDX' that is dropped without `Dispose( )` is freed by the garbage collector ( finalizer, like the buffers of ILGPU ), `Multiply` has no size limit of its own any more, several threads may calculate at the same time ( appendix ).
+
 The kernels are in `Tools/MatrixDX.hlsl`. Building the package from its source needs `dxc.exe` of the Windows SDK 10.0.26100 ( else set the property `DxcPath` ), it compiles them to DXIL and puts them into the DLL. Using the package does not need the SDK.
 
 ```c#
@@ -132,9 +134,9 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 | `Double_ILGPU.cs` | 'Double_ILGPU' 0.2.0 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add`. It can lie on a given accelerator |
 | `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.2.0 | the same for one `int`, e.g. for counters |
 | `String_ILGPU.cs` | 'String_ILGPU' 0.2.0 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
-| `MatrixDX.cs` | 'MatrixDX' 0.1 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
-| `MatrixDX.hlsl` | 0.1 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL |
-| `AcceleratorDX.cs` | 'AcceleratorDX' 0.1 | the Direct3D 12 device of 'MatrixDX': buffers, one recorded command list, run and wait; `AcceleratorDX.Adapters( )` lists the graphics cards ( with or without `double` ) and WARP |
+| `MatrixDX.cs` | 'MatrixDX' 0.1.1 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
+| `MatrixDX.hlsl` | 0.1.1 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL |
+| `AcceleratorDX.cs` | 'AcceleratorDX' 0.1.1 | the Direct3D 12 device of 'MatrixDX': buffers, one recorded command list, run and wait; `AcceleratorDX.Adapters( )` lists the graphics cards ( with or without `double` ) and WARP |
 | `DeviceChoice_DX.cs` | 'DeviceChoice_DX' 0.1 | the choice of the device for 'MatrixDX': `Auto` ( first graphics card with `double`, else WARP ), `GPU` ( with `gpuNumber` ) or `CPU` ( WARP ) |
 
 The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays usable. Using the GPU-side afterwards throws an `ObjectDisposedException`. The shared context and accelerator stay for the other instances.
@@ -425,6 +427,21 @@ Counter-check: 9 broken copies ( 7 in the kernels, e.g. the multiplication start
 
 **Found on the way:** `Matrix.ToArray( matrix, target )` and `MatrixILGPU.ToArray( matrix, target )` filled only their local field, the given `target` stayed empty. Since package 1.6.2 the field is copied into `target` at the end; measured: before `target[ 0 ]` = 0, after the same values as `ToArray( matrix )`.
 
+#### 'MatrixDX' alone, as a mathematical DLL ( package 1.6.3, 18.12.2026 )
+
+Measured on WARP with a second test program; the same program with package 1.6.2 fails exactly in the first three lines ( counter-check ):
+
+| Case | 1.6.2 | 1.6.3 |
+|-|-|-|
+| 400 dropped matrices [500,500] without `Dispose( )` | 781 MB stay until the program ends | after the first 100 the memory stays the same ( WARP keeps a reserve of about 250 MB ) |
+| `Multiply` with a target [1,1100000] and [1100000,1] | throws ( at most 1048560 per side ) | bit-identical to 'Matrix' |
+| 300 times `SynchronizeGPU( )` [500,500] without reading | 419 MB held until the next reading | at most 256 MB, then the recorded commands run |
+| 20 million elements ( flat, `Transpose` [5000,4000], `MS_Sum` ) | bit-identical | bit-identical |
+| four threads at the same time on the shared device | bit-identical to the same chains without threads | the same |
+| NaN, ±infinity, ±0, the largest and smallest numbers in every element-wise function | bit-identical to 'Matrix' | the same |
+
+Only difference found: a NaN has the sign bit on the CPU and not on WARP; both are NaN, IEEE 754 leaves this bit open.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -435,7 +452,7 @@ Counter-check: 9 broken copies ( 7 in the kernels, e.g. the multiplication start
 - Synchronize by hand on a graphics card ( package 1.5.9 ): the time, and whether a matrix freed with `Dispose( )` right after its kernel is still read by that kernel. On the CPU accelerator nothing like that happened. **Update 18.12.2026 ( measured with package 1.5.15 ):** on the Intel Arc B570 ten times `Fit`, `Train` and `Dispose` right afterwards ( 2-200-200-1 ): no error, afterwards `ObjectDisposedException`, the process memory did not grow ( about 182 MB ).
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one. **Update 17.12.2026 ( package 1.5.13 ):** 'DataNetILGPU' frees these matrices now ( table "GPU buffers of 'DataNetInit'" ); the test with several windows was not run again. **Update 18.12.2026 ( measured with package 1.5.15 ):** a GPU window beside a CPU window, clicked on the RTX 5060 Ti and on the Arc B570: the titles name the device, both learn during the automatic training, X on the GPU window ends it while the CPU window learns on, no exception, no dialog. On the RTX the GPU memory of the process was 12 MB at the start, 162 MB with both windows and 148 MB afterwards, also after three more windows trained and closed.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
-- 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, matrices with more than 16.7 million elements ( then the kernels use a second group index ) and `Multiply` with more than 65535 groups per side.
+- 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, a buffer of more than 2 GB, two devices in one program, a lost device ( driver reset ).
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
 #### Test history
@@ -473,5 +490,6 @@ Counter-check: 9 broken copies ( 7 in the kernels, e.g. the multiplication start
 | 18.12.2026 | `6498d02` | package 1.6.0: the author's license header ( Copyright 2024-2026 ) in all source files instead of the ASF header, donation text, "repository" instead of "homesite" |
 | 18.12.2026 | `d6cccb1` | 'MatrixDX' on DirectX 12 with 'AcceleratorDX', 'DeviceChoice_DX' and the kernels in HLSL: bit-identical to 'Matrix' on WARP |
 | 18.12.2026 | `db15212` | `ToArray( matrix, target )` of 'Matrix' and 'MatrixILGPU' fills the target |
-| 18.12.2026 | ( this commit ) | README: chapter 4 'FFN_DX', 'MatrixDX' in the toolbox and in the appendix |
+| 18.12.2026 | `09137d0` | README: chapter 4 'FFN_DX', 'MatrixDX' in the toolbox and in the appendix |
+| 18.12.2026 | ( this commit ) | package 1.6.3: 'MatrixDX' alone usable: finalizer, `Multiply` flat without size limit, uploads limited to 256 MB |
 

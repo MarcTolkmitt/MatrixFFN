@@ -102,7 +102,7 @@ namespace MatrixFFN.Tools
         /// created on: 18.12.26
         /// last edit: 18.12.26
         /// </summary>
-        public static readonly Version version = new("0.1");
+        public static readonly Version version = new("0.1.1");
 
         // ---------------------------------------------     places in the vtables ( d3d12.h, dxgi1_4.h, SDK 10.0.26100 )
         const int DeviceCreateCommandQueue = 8, DeviceCreateCommandAllocator = 9, DeviceCreateComputePipelineState = 11, DeviceCreateCommandList = 12;
@@ -120,6 +120,12 @@ namespace MatrixFFN.Tools
         /// after so many recorded commands the list runs without being asked
         /// </summary>
         const int maxCommands = 2048;
+        /// <summary>
+        /// after so many bytes in upload buffers the list runs without being asked
+        /// ( they are released only after the execution; measured 18.12.26: 300 uploads
+        /// of [ 500, 500 ] held 417 MB until the next reading )
+        /// </summary>
+        const long maxUploadBytes = 256L * 1024 * 1024;
 
         static readonly Guid IID_Device = new Guid( "189819f1-1db6-4b57-be54-1821339b85f7" );
         static readonly Guid IID_Queue = new Guid( "0ec870a6-5d7e-4c22-8cfc-5baae07616ed" );
@@ -262,6 +268,10 @@ namespace MatrixFFN.Tools
         ulong fenceValue;
         bool open;
         int commands;
+        /// <summary>
+        /// bytes in the upload buffers of the open list
+        /// </summary>
+        long uploadBytes;
         IntPtr rootSignature;
         readonly Dictionary<string, IntPtr> pipelines = new( );
         string currentPipeline = "";
@@ -378,7 +388,10 @@ namespace MatrixFFN.Tools
                 Transition( target, StateCopyDest );
                 ( ( delegate* unmanaged[ Stdcall ]<IntPtr, IntPtr, ulong, IntPtr, ulong, ulong, void> )F( list, ListCopyBufferRegion ) )(
                     list, target.resource, 0, upload, 0, ( ulong )values.Length * 8 );
+                uploadBytes += ( long )values.Length * 8;
                 Counted( );
+                if ( uploadBytes >= maxUploadBytes )
+                    Flush( );
 
             }
 
@@ -549,6 +562,7 @@ namespace MatrixFFN.Tools
                 foreach ( IntPtr resource in releaseLater )
                     Release( resource );
                 releaseLater.Clear( );
+                uploadBytes = 0;
 
             }
 

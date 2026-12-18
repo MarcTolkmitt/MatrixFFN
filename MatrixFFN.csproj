@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.3.2 -->
+﻿<!-- MatrixFFN.csproj 1.3.3 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -13,7 +13,7 @@ Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.6.2</Version>
+    <Version>1.6.3</Version>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>

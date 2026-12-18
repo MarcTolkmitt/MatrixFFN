@@ -53,7 +53,7 @@ namespace MatrixFFN.Tools
         /// created on: 18.12.26
         /// last edit: 18.12.26
         /// </summary>
-        public Version version = new("0.1");
+        public Version version = new("0.1.1");
 
         // -----------------------------------        the device ( like 'MatrixILGPU' )
 
@@ -858,18 +858,15 @@ namespace MatrixFFN.Tools
         }   // end: Multiply
 
         /// <summary>
-        /// DirectX: records the kernel 'Multiply' ( 16 x 16 threads per group )
+        /// DirectX: records the kernel 'Multiply', flat over the elements of the target
+        /// like the other kernels ( no limit of 65535 groups per side )
         /// </summary>
         static void MultiplyKernel( MatrixDX m1, MatrixDX m2, MatrixDX target )
         {
-            uint groupsY = ( uint )( ( target.sizeY + 15 ) / 16 );
-            uint groupsX = ( uint )( ( target.sizeX + 15 ) / 16 );
-            if ( ( groupsY > 65535 ) || ( groupsX > 65535 ) )
-                throw new ArgumentException(
-                    $"MatrixDX.Multiply: the target [ {target.sizeX}, {target.sizeY} ] is too big, each side at most {65535 * 16}, Abort!" );
-            // threads: x along the Y-side of the target, y along its X-side
-            m1.accelerator.Dispatch( "Multiply", 0, ( uint )target.sizeX, ( uint )target.sizeY, ( uint )m1.sizeX, 0,
-                m1.dataDx, m2.dataDx, target.dataDx, groupsY, groupsX );
+            int count = target.sizeX * target.sizeY;
+            ( uint groupsX, uint groupsY ) = AcceleratorDX.FlatGroups( count );
+            m1.accelerator.Dispatch( "Multiply", ( uint )count, ( uint )target.sizeX, ( uint )target.sizeY, ( uint )m1.sizeX, 0,
+                m1.dataDx, m2.dataDx, target.dataDx, groupsX, groupsY );
 
         }   // end: MultiplyKernel
 
@@ -1297,20 +1294,45 @@ namespace MatrixFFN.Tools
         /// Frees the GPU-side of this 'MatrixDX' ( 'dataDx' and the element
         /// for 'MS_Sum( )' ). Afterwards only the CPU-side 'data'
         /// may be used. The 'AcceleratorDX' stays: it is shared by all instances.
-        /// Without 'Dispose' the GPU-side stays until the program ends.
+        /// Without 'Dispose' the garbage collector frees it ( finalizer ), but later.
         /// A second call does nothing.
         /// </summary>
         public void Dispose( )
         {
-            if ( isDisposed )
-                return;
-            isDisposed = true;
-            accelerator.Free( dataDx );
-            if ( sumDx != null )
-                accelerator.Free( sumDx );
+            FreeGpuSide( );
             GC.SuppressFinalize( this );
 
         }   // end: Dispose
+
+        /// <summary>
+        /// Finalizer: frees the GPU-side of a 'MatrixDX' that was not disposed
+        /// ( like the buffers of ILGPU in 'MatrixILGPU' ). Without it the memory of
+        /// every dropped 'MatrixDX' would stay until the program ends
+        /// ( measured 18.12.26: 400 matrices [ 500, 500 ] kept 781 MB ).
+        /// </summary>
+        ~MatrixDX( )
+        {
+            FreeGpuSide( );
+
+        }   // end: ~MatrixDX
+
+        /// <summary>
+        /// frees 'dataDx' and 'sumDx' once; a buffer still used by recorded
+        /// kernels is released after their execution ( 'AcceleratorDX.Free' )
+        /// </summary>
+        void FreeGpuSide( )
+        {
+            if ( isDisposed )
+                return;
+            isDisposed = true;
+            // a constructor stopped by a wrong size has no GPU-side
+            if ( ( accelerator == null ) || ( dataDx == null ) )
+                return;
+            accelerator.Free( dataDx );
+            if ( sumDx != null )
+                accelerator.Free( sumDx );
+
+        }   // end: FreeGpuSide
 
         // ---------------------------------------      inside
 

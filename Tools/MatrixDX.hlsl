@@ -14,7 +14,7 @@
    limitations under the License.
 ==================================================================== */
 
-// MatrixDX.hlsl 0.1
+// MatrixDX.hlsl 0.1.1
 // created on: 18.12.26
 // last edit: 18.12.26
 //
@@ -200,19 +200,22 @@ void MultiplySameSize( uint3 id : SV_DispatchThreadID )
 }
 
 // the heart piece, Falk-scheme like 'Matrix.Multiply': A = m1 [ Kante, SizeY ],
-// B = m2 [ SizeX, Kante ], Z = target [ SizeX, SizeY ]; the sum in the order of the CPU
+// B = m2 [ SizeX, Kante ], Z = target [ SizeX, SizeY ]; the sum in the order of the CPU.
+// Flat over the Anzahl = SizeX * SizeY elements of the target ( since 0.1.1, before 16 x 16
+// threads per group with at most 65535 groups per side )
 [RootSignature( ROOT )]
-[numthreads( 16, 16, 1 )]
+[numthreads( 256, 1, 1 )]
 void Multiply( uint3 id : SV_DispatchThreadID )
 {
-    uint posY = id.x;
-    uint posX = id.y;
-    if ( ( posX < SizeX ) && ( posY < SizeY ) )
+    uint i = Flat( id );
+    if ( i < Anzahl )
     {
+        uint posX = i / SizeY;
+        uint posY = i - ( posX * SizeY );
         precise double sum = 0.0L;
         for ( uint zeiger = 0; zeiger < Kante; zeiger++ )
             sum = sum + ( A[ ( zeiger * SizeY ) + posY ] * B[ ( posX * Kante ) + zeiger ] );
-        Z[ ( posX * SizeY ) + posY ] = sum;
+        Z[ i ] = sum;
     }
 }
 
