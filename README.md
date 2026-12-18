@@ -485,16 +485,16 @@ Measured on WARP ( 'FFN_DX' ) and the ILGPU CPU accelerator ( 'FFN_ILGPU' ), the
 
 #### 'FFN_DX_Window' ( package 1.6.5, 18.12.2026 )
 
-Measured like the ILGPU windows: really shown, but outside the screen, not activated and not in the taskbar; on a laptop with Intel graphics without `double` in DirectX:
+Measured like the ILGPU windows, the last run built from the commit `197c8e4`: really shown, but outside the screen, not activated and not in the taskbar; on a laptop with Intel graphics without `double` in DirectX:
 
 | Case | Result |
 |-|-|
 | menu: "WARP" twice, "graphics card", "Auto" | windows `FFN_DX_CPU_1`, `FFN_DX_CPU_2` on WARP; "graphics card" gives "Error: ... no graphics card number 0 that can calculate in 'double' ..." and no window; `FFN_DX_Auto_1` on WARP |
-| two windows in the automatic training at the same time, 6 s | both learn ( 2 → 76 and 2 → 74 epochs ) |
-| X on the first during the automatic training | its task ends after 0.6 s, its network is freed ( `Predict` → `ObjectDisposedException` ), the second learns on ( 90 → 172 epochs in 3 s ) |
+| two windows in the automatic training at the same time, 6 s | both learn ( 2 → 62 to 76 epochs, two runs ) |
+| X on the first during the automatic training | its task ends after 0.6 to 0.7 s, its network is freed ( `Predict` → `ObjectDisposedException` ), the second learns on ( about 80 epochs in 3 s ) |
 | "WARP" again | `FFN_DX_CPU_1` again ( the lowest free number, so the saved network is found ) |
-| closing the main window | all windows closed, the task of the second ends after 0.7 s, its network freed |
-| closing a window for real ( `isNowToEnd` ) during the automatic training | ends after the running generation ( 3.4 s ), the network stays unchanged afterwards, like 'FFN_Window' ( 3.1 s ) and 'FFN_ILGPU_Window' ( 3.6 s ) in the same run |
+| closing the main window | all windows closed, the task of the second ends after 0.6 to 0.7 s, its network freed |
+| closing a window for real ( `isNowToEnd` ) during the automatic training | ends after the running generation ( 3.4 to 3.5 s ), the network stays unchanged afterwards, like 'FFN_Window' ( 3.1 s ) and 'FFN_ILGPU_Window' ( 3.4 to 3.6 s ) in the same runs |
 | closing the program during "train" ( 100000 epochs ) | the process ends ( Main left 3.6 s after the start of the task, the process gone before 15 s ) |
 | foreground window before and after | the same |
 
@@ -550,5 +550,6 @@ Measured like the ILGPU windows: really shown, but outside the screen, not activ
 | 18.12.2026 | `3d19687` | package 1.6.3: 'MatrixDX' alone usable: finalizer, `Multiply` flat without size limit, uploads limited to 256 MB |
 | 18.12.2026 | `275763c` | package 1.6.4: 'FFN_DX' and 'DataNetDX', the twins of 'FFN_ILGPU' and 'DataNetILGPU' on 'MatrixDX'; README: the matrix classes as a mathematical library of their own |
 | 18.12.2026 | `347e8e9` | README: the comparison 'FFN_DX' with a third run, built from `275763c` ( 0 errors ) |
-| 18.12.2026 | ( this commit ) | package 1.6.5: 'FFN_DX_Window' and its three menu items |
+| 18.12.2026 | `197c8e4` | package 1.6.5: 'FFN_DX_Window' and its three menu items |
+| 18.12.2026 | ( this commit ) | README: 'FFN_DX_Window' measured again, built from `197c8e4` |
 
