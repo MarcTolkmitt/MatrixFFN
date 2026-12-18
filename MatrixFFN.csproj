@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.3.3 -->
+﻿<!-- MatrixFFN.csproj 1.3.4 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -8,12 +8,13 @@
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <Title>MatrixFFN - FeedForwardNetwork with matrix calculations ( allows 'n' hidden layers )</Title>
     <Description>A feed forward network ( FFN ) with sigmoid activation function allowing 'n' hidden layers.
-Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed.</Description>
+Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed.
+The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( DirectX 12 ) can be used alone as a mathematical library; the network is an example of use.</Description>
     <ImplicitUsings>disable</ImplicitUsings>
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.6.3</Version>
+    <Version>1.6.4</Version>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>
@@ -22,7 +23,7 @@ Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed
     <PackageLicenseFile>Apache.txt</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>matrix;ffn;network;ILGPU</PackageTags>
+    <PackageTags>matrix;ffn;network;ILGPU;math;linear-algebra;matrix-math;gpu;directx;direct3d12</PackageTags>
     <RepositoryUrl>https://github.com/MarcTolkmitt/MatrixFFN</RepositoryUrl>
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
