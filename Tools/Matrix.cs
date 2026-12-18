@@ -37,7 +37,7 @@ namespace MatrixFFN.Tools
         /// created on: 07.07.2023
         /// last edit: 18.12.26
         /// </summary>
-        public Version version = new("1.3.0");
+        public Version version = new("1.3.1");
 
         /// <summary>
         /// data of the matrix
@@ -1071,6 +1071,7 @@ namespace MatrixFFN.Tools
                 for ( int posX = 0; posX < matrix.sizeX; posX++ )
                     temp[ ( posY * matrix.sizeX ) + posX ] =
                         matrix.data[ posX, posY ];
+            temp.CopyTo( target, 0 );
 
         }   // end: ToArray
 

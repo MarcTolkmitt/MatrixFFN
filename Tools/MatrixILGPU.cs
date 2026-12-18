@@ -56,7 +56,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 18.12.26
         /// </summary>
-        public Version version = new("1.4.0");
+        public Version version = new("1.4.1");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -2309,6 +2309,7 @@ namespace MatrixFFN.Tools
                 for ( int posX = 0; posX < matrix.sizeX; posX++ )
                     temp[ ( posY * matrix.sizeX ) + posX ] =
                         matrix.data[ posX, posY ];
+            temp.CopyTo( target, 0 );
 
         }   // end: ToArray
 
