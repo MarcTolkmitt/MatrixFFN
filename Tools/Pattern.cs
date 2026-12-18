@@ -1,10 +1,9 @@
 ﻿/* ====================================================================
-   Licensed to the Apache Software Foundation (ASF) under one or more
-   contributor license agreements.  See the NOTICE file distributed with
-   this work for Additional information regarding copyright ownership.
-   The ASF licenses this file to You under the Apache License, Version 2.0
-   (the "License"); you may not use this file except in compliance with
-   the License.  You may obtain a copy of the License at
+   Copyright 2024-2026 Marc Tolkmitt
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
 
        http://www.apache.org/licenses/LICENSE-2.0
 
@@ -39,10 +38,10 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// created on: 05.07.2023
         /// <para>
-        /// last edit: 05.10.24
+        /// last edit: 18.12.26
         /// </para>
         /// </summary>
-        public Version version = new("1.0.11");
+        public Version version = new("1.1.0");
         /// <summary>
         /// the 'real' side of the values
         /// </summary>

@@ -1,5 +1,5 @@
 /* ====================================================================
-   Copyright 2026 Marc Tolkmitt
+   Copyright 2024-2026 Marc Tolkmitt
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
@@ -26,9 +26,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 01.12.26
-        /// last edit: 01.12.26
+        /// last edit: 18.12.26
         /// </summary>
-        public static readonly Version version = new( "0.1" );
+        public static readonly Version version = new( "0.2.0" );
 
     }   // end: class App
 
