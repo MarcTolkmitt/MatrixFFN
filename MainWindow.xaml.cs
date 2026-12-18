@@ -36,7 +36,7 @@ namespace MatrixFFN
         /// created on: 01.12.26
         /// last edit: 18.12.26
         /// </summary>
-        Version version = new( "0.4.0" );
+        Version version = new( "0.4.1" );
         /// <summary>
         /// the example: dataset and network
         /// </summary>
@@ -49,6 +49,10 @@ namespace MatrixFFN
         /// the open windows with 'FFN_ILGPU', each on its own device ( 17.12.26 )
         /// </summary>
         readonly List<FFN_ILGPU_Window> networkWindowsILGPU = new( );
+        /// <summary>
+        /// the open windows with 'FFN_DX', each on its own device ( 18.12.26 )
+        /// </summary>
+        readonly List<FFN_DX_Window> networkWindowsDX = new( );
 
         /// <summary>
         /// standard constructor
@@ -87,6 +91,12 @@ namespace MatrixFFN
                 window.Close( );
 
             }   // end: every window ends with its network
+            foreach ( FFN_DX_Window window in networkWindowsDX.ToArray( ) )
+            {   // the same for the DirectX windows ( 18.12.26 )
+                window.isNowToEnd = true;
+                window.Close( );
+
+            }   // end: the same for the DirectX windows
 
         }   // end: private void Window_Closing
 
@@ -267,6 +277,40 @@ namespace MatrixFFN
             }
 
         }   // end: MenuWindowILGPU_Click
+
+        /// <summary>
+        /// handler function -> MenuItem: opens a new network window with 'FFN_DX'
+        /// on the device of the menu item ( 'Tag' = 'DeviceKind', 18.12.26 ):
+        /// 'Auto' graphics card with 'double', else WARP; 'GPU' graphics card; 'CPU' WARP.
+        /// Twin of 'MenuWindowILGPU_Click'.
+        /// </summary>
+        /// <param name="sender">triggering UI-element</param>
+        /// <param name="e">send parameter from it</param>
+        private void MenuWindowDX_Click( object sender, RoutedEventArgs e )
+        {
+            DeviceKind kind = ( DeviceKind )int.Parse( ( string )( ( FrameworkElement )sender ).Tag );
+            try
+            {
+                // the lowest number of this device that no open window uses:
+                // after closing, the next window finds the saved network again
+                int number = 1;
+                while ( networkWindowsDX.Exists( w => w.networkName == $"FFN_DX_{kind}_{number}.network" ) )
+                    number++;
+                FFN_DX_Window window = new( new DeviceChoice_DX( kind ), $"FFN_DX_{kind}_{number}.network" ) { Owner = this };
+                networkWindowsDX.Add( window );
+                window.Closed += ( s, a ) => networkWindowsDX.Remove( window );
+                window.Show( );
+                window.Activate( );
+                Display( $"FFN_DX window '{window.networkName}' on {window.deviceName}" );
+
+            }
+            catch ( Exception ex )
+            {
+                Display( $"Error: {ex.Message}" );
+
+            }
+
+        }   // end: MenuWindowDX_Click
 
 
         // ---------------------------------------------     helper functions
