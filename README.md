@@ -462,24 +462,24 @@ Only difference found: a NaN has the sign bit on the CPU and not on WARP; both a
 
 #### 'FFN_DX' against 'FFN' and 'FFN_ILGPU' ( package 1.6.4, 18.12.2026 )
 
-Measured on WARP ( 'FFN_DX' ) and the ILGPU CPU accelerator ( 'FFN_ILGPU' ), the parabola dataset, all three networks loaded from the same start network, `Train` per pattern in the same order; two runs with different start networks:
+Measured on WARP ( 'FFN_DX' ) and the ILGPU CPU accelerator ( 'FFN_ILGPU' ), the parabola dataset, all three networks loaded from the same start network, `Train` per pattern in the same order; three runs with different start networks:
 
 | Case | Result |
 |-|-|
 | weights after loading | bit-identical ( 12/12 resp. 108/108 ) |
 | 200 epochs 2-4-1 | weights bit-identical to 'FFN' and 'FFN_ILGPU' at every check; error per pattern at most 1.1e-16 apart, `Predict` at most 2.8e-14 ( 20 of 21 bit-identical ) |
-| 200 epochs 2-10-8-1 | weights at most 5.6e-16 apart ( 27 resp. 49 of 108 bit-identical ), `Predict` at most 2.8e-14 |
+| 200 epochs 2-10-8-1 | weights at most 8.9e-16 apart ( 27 to 49 of 108 bit-identical ), `Predict` at most 2.8e-14 |
 | 'FFN' against 'FFN_ILGPU' in the same runs | the same distance to 'FFN_DX' in every line, so both calculate alike |
 | counter-check: 'FFN_DX' one pattern more | weights differ clearly ( 1.6e-5 to 3.2e-3 ) |
 | cause of the difference | `Predict` rebuilt on the CPU with the weights of 'FFN': with `ExpDouble` bit-identical to 'FFN_DX' ( 21/21 ), with `Math.Exp` bit-identical to 'FFN' ( 21/21 ), `Math.Exp` against 'FFN_DX' not ( 16/21 ). So the only difference is the sigmoid ( chapter 4 ) |
 | `DataNetInit` | learning rates bit-identical to both; a counter-check with other outputs differs |
 | `Fit_LocalData`, `Predict_LocalData` | run; `Predict_LocalData` bit-identical to `Predict` |
-| saving and loading | a network of 'FFN_DX' loads in 'FFN' and 'FFN_ILGPU' and the other way round; `Predict` at most 2.1e-14 apart ( the sigmoid ) |
+| saving and loading | a network of 'FFN_DX' loads in 'FFN' and 'FFN_ILGPU' and the other way round; `Predict` at most 2.8e-14 apart ( the sigmoid ) |
 | ten error cases ( wrong length, no data, 0 epochs, `Predict` before `Fit`, constant output, learning rate 0, missing file ) | the same exception and message as 'FFN_ILGPU' ( with the class name ) |
 | 10000 times `Train` and `Predict` | memory does not grow ( 83 to 85 MB after 2000, 6000 and 10000 ) |
-| 300 networks 2-100-100-1 with `using`, 300 more without `Dispose( )` | 85 → 90 MB, without `Dispose` 129 resp. 134 MB ( the finalizer of 'MatrixDX' frees them ) |
+| 300 networks 2-100-100-1 with `using`, 300 more without `Dispose( )` | 85 → 90 MB, without `Dispose` 129 to 134 MB ( the finalizer of 'MatrixDX' frees them ) |
 | `Dispose( )`, second `Dispose( )`, `Predict` afterwards | no error, no error, `ObjectDisposedException` like 'FFN_ILGPU' |
-| time of 200 epochs `Train` | 2-4-1: 'FFN' 0.07 s, 'FFN_ILGPU' ( CPU accelerator ) 70 to 85 s, 'FFN_DX' ( WARP ) 13.2 to 13.5 s; 2-10-8-1: 0.11 s, 121 to 141 s, 16.6 to 17.5 s. Such small networks are fastest on the CPU |
+| time of 200 epochs `Train` | 2-4-1: 'FFN' 0.07 s, 'FFN_ILGPU' ( CPU accelerator ) 70 to 85 s, 'FFN_DX' ( WARP ) 13.2 to 14.2 s; 2-10-8-1: 0.10 to 0.11 s, 121 to 143 s, 16.6 to 17.5 s. Such small networks are fastest on the CPU |
 
 #### Not covered
 
@@ -531,5 +531,6 @@ Measured on WARP ( 'FFN_DX' ) and the ILGPU CPU accelerator ( 'FFN_ILGPU' ), the
 | 18.12.2026 | `db15212` | `ToArray( matrix, target )` of 'Matrix' and 'MatrixILGPU' fills the target |
 | 18.12.2026 | `09137d0` | README: chapter 4 'FFN_DX', 'MatrixDX' in the toolbox and in the appendix |
 | 18.12.2026 | `3d19687` | package 1.6.3: 'MatrixDX' alone usable: finalizer, `Multiply` flat without size limit, uploads limited to 256 MB |
-| 18.12.2026 | ( this commit ) | package 1.6.4: 'FFN_DX' and 'DataNetDX', the twins of 'FFN_ILGPU' and 'DataNetILGPU' on 'MatrixDX'; README: the matrix classes as a mathematical library of their own |
+| 18.12.2026 | `275763c` | package 1.6.4: 'FFN_DX' and 'DataNetDX', the twins of 'FFN_ILGPU' and 'DataNetILGPU' on 'MatrixDX'; README: the matrix classes as a mathematical library of their own |
+| 18.12.2026 | ( this commit ) | README: the comparison 'FFN_DX' with a third run, built from `275763c` ( 0 errors ) |
 
