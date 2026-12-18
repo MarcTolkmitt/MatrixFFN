@@ -97,9 +97,26 @@ There is a demo program for the whole project.
 
 ### <u>4. FFN_DX</u>
 
+**Update 18.12.2026 ( package 1.6.2 ):** the first step is done: **'MatrixDX'**, the twin of 'Matrix' on DirectX 12 ( compute shaders of Direct3D 12 ). 'FFN_DX' itself is not written yet.
 
+Why DirectX: every graphics card under Windows comes with a Direct3D 12 driver, no CUDA or OpenCL is needed. A computer without a graphics card that can calculate in `double` uses WARP, the software device of Windows, so the same code runs everywhere.
 
+'MatrixDX' is built like 'Matrix' and takes over what was learned with 'MatrixILGPU':
 
+- the same functions in the same three ways ( on the matrix itself, static with a returned new matrix, static into a given target for the best speed ),
+- the same results as 'Matrix', bit for bit ( measured on WARP, appendix ). Only the sigmoid uses an own `ExpDouble`, because the shader language HLSL has no `exp` for `double`: it differs from `Math.Exp` by at most 3 units in the last place,
+- `data` is the CPU-side; the kernels are recorded and run when the CPU-side is needed ( `SynchronizeCPU( )`, `ToArray`, `MS_Sum`, saving ), like 'MatrixILGPU' since package 1.5.9,
+- one shared device per program, `MatrixDX.deviceChoice` chooses it ( `DeviceChoice_DX` ), `Dispose( )` frees the GPU-side.
+
+The kernels are in `Tools/MatrixDX.hlsl`. Building the package from its source needs `dxc.exe` of the Windows SDK 10.0.26100 ( else set the property `DxcPath` ), it compiles them to DXIL and puts them into the DLL. Using the package does not need the SDK.
+
+```c#
+    MatrixDX.deviceChoice = new DeviceChoice_DX( DeviceKind.CPU );    // WARP, optional; default 'Auto'
+    using MatrixDX m = new( 3, 2, 1.5 );        // GPU-side is created with the matrix
+    m.AddScalar( 1 );                           // recorded for the GPU
+    double error = m.MS_Sum( );                 // runs the recorded kernels, sum on the GPU, root on the CPU
+    m.SynchronizeCPU( );                        // only now 'data' holds the result of 'AddScalar'
+```
 
 ### <u>5. die Toolbox: Matrix und mehr</u>
 
@@ -109,12 +126,16 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 
 | File | Class | What it does |
 |-|-|-|
-| `Matrix.cs` | 'Matrix' 1.3.0 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
-| `MatrixILGPU.cs` | 'MatrixILGPU' 1.4.0 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
+| `Matrix.cs` | 'Matrix' 1.3.1 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.4.1 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
 | `DeviceChoice_ILGPU.cs` | 'DeviceChoice_ILGPU' 0.2.0 | the choice of a device: `Auto` ( first GPU that can calculate in `double`, else the CPU ), `GPU` ( with `gpuNumber` among these GPUs, CUDA before OpenCL ) or `CPU`. As default for all ILGPU objects set it before the first one, e.g. `MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( DeviceKind.CPU );`; for one network give it to the constructor: `new FFN_ILGPU( layers, true, "cpu.network", new DeviceChoice_ILGPU( DeviceKind.CPU ) )` |
 | `Double_ILGPU.cs` | 'Double_ILGPU' 0.2.0 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add`. It can lie on a given accelerator |
 | `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.2.0 | the same for one `int`, e.g. for counters |
 | `String_ILGPU.cs` | 'String_ILGPU' 0.2.0 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
+| `MatrixDX.cs` | 'MatrixDX' 0.1 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
+| `MatrixDX.hlsl` | 0.1 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL |
+| `AcceleratorDX.cs` | 'AcceleratorDX' 0.1 | the Direct3D 12 device of 'MatrixDX': buffers, one recorded command list, run and wait; `AcceleratorDX.Adapters( )` lists the graphics cards ( with or without `double` ) and WARP |
+| `DeviceChoice_DX.cs` | 'DeviceChoice_DX' 0.1 | the choice of the device for 'MatrixDX': `Auto` ( first graphics card with `double`, else WARP ), `GPU` ( with `gpuNumber` ) or `CPU` ( WARP ) |
 
 The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the GPU-side, the CPU-side ( `data` resp. `value` ) stays usable. Using the GPU-side afterwards throws an `ObjectDisposedException`. The shared context and accelerator stay for the other instances.
 
@@ -385,6 +406,25 @@ Every message box and file dialog of the two windows gets its window as owner ( 
 
 Not measurable without the focus: WPF took the network window as owner also before ( the active window of the thread ); with `this` it does not depend on that any more. **Update 17.12.2026:** measured with the focus: while loading, the test brings the main window to the front. Before, the second message after a cancelled file dialog ( "Nothing was loaded!" ) belonged to the main window: the main window was locked, the network window stayed free, and the message stayed open beside the next one. With package 1.5.14 every message belonged to its network window, in both windows, also with the main window in front.
 
+#### 'MatrixDX' ( package 1.6.1, 18.12.2026 )
+
+Measured on WARP ( this computer has an Intel graphics without `double` ) with a test program that compares every function of 'MatrixDX' with 'Matrix', bit for bit:
+
+| Case | result |
+|-|-|
+| add, subtract, multiply by a scalar and element by element, sigmoid derivative, in all three ways, sizes [1,1], [1,0], [3,0], [37,53], [1,1000], [1000,1], [300,701] | bit-identical |
+| `Transpose` and `Multiply` ( 7 shapes, also an edge of 500 ), the same error messages ( with the name 'MatrixDX' ) | bit-identical |
+| `ToSigmoid`, 4018 values from -40 to 40 and the borders ±700, ±800, 709.5, -708.5 | bit-identical to `ExpDouble` on the CPU; against 'Matrix' ( `Math.Exp` ) 176 values differ, by at most 3 units in the last place |
+| `MS_Sum`, also right after a kernel | bit-identical; the same values transposed give another sum, so the comparison means something |
+| arrays, saving and loading | the file has the same bytes as one of 'Matrix', each class reads the file of the other, a broken file leaves the matrix unchanged |
+| a chain like in a network: 300 rounds of 8 commands without synchronizing ( more than 2048 commands, they are run on the way ) | bit-identical to the same chain on the CPU |
+| `Dispose`, also of a buffer that is still in the recorded commands | twice without error, afterwards `ObjectDisposedException`; the recorded result stays right |
+| "Auto" on this computer | WARP |
+
+Counter-check: 9 broken copies ( 7 in the kernels, e.g. the multiplication starting at 1 or the sum in reverse order, 2 in the C# code, e.g. reading without running the recorded commands ) - every one made the test fail.
+
+**Found on the way:** `Matrix.ToArray( matrix, target )` and `MatrixILGPU.ToArray( matrix, target )` filled only their local field, the given `target` stayed empty. Since package 1.6.2 the field is copied into `target` at the end; measured: before `target[ 0 ]` = 0, after the same values as `ToArray( matrix )`.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -395,6 +435,7 @@ Not measurable without the focus: WPF took the network window as owner also befo
 - Synchronize by hand on a graphics card ( package 1.5.9 ): the time, and whether a matrix freed with `Dispose( )` right after its kernel is still read by that kernel. On the CPU accelerator nothing like that happened. **Update 18.12.2026 ( measured with package 1.5.15 ):** on the Intel Arc B570 ten times `Fit`, `Train` and `Dispose` right afterwards ( 2-200-200-1 ): no error, afterwards `ObjectDisposedException`, the process memory did not grow ( about 182 MB ).
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one. **Update 17.12.2026 ( package 1.5.13 ):** 'DataNetILGPU' frees these matrices now ( table "GPU buffers of 'DataNetInit'" ); the test with several windows was not run again. **Update 18.12.2026 ( measured with package 1.5.15 ):** a GPU window beside a CPU window, clicked on the RTX 5060 Ti and on the Arc B570: the titles name the device, both learn during the automatic training, X on the GPU window ends it while the CPU window learns on, no exception, no dialog. On the RTX the GPU memory of the process was 12 MB at the start, 162 MB with both windows and 148 MB afterwards, also after three more windows trained and closed.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
+- 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, matrices with more than 16.7 million elements ( then the kernels use a second group index ) and `Multiply` with more than 65535 groups per side.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
 #### Test history
@@ -429,5 +470,8 @@ Not measurable without the focus: WPF took the network window as owner also befo
 | 17.12.2026 | `7d549d1` | README: the same clicked with the main window in front |
 | 17.12.2026 | `9aa5a9e` | README checked for the release: version numbers in the toolbox, order of the tables |
 | 17.12.2026 | `e3daf66` | package 1.5.15: copyright in the package and in the license file, spelling of title and README |
-| 18.12.2026 | ( this commit ) | package 1.6.0: the author's license header ( Copyright 2024-2026 ) in all source files instead of the ASF header, donation text, "repository" instead of "homesite" |
+| 18.12.2026 | `6498d02` | package 1.6.0: the author's license header ( Copyright 2024-2026 ) in all source files instead of the ASF header, donation text, "repository" instead of "homesite" |
+| 18.12.2026 | `d6cccb1` | 'MatrixDX' on DirectX 12 with 'AcceleratorDX', 'DeviceChoice_DX' and the kernels in HLSL: bit-identical to 'Matrix' on WARP |
+| 18.12.2026 | `db15212` | `ToArray( matrix, target )` of 'Matrix' and 'MatrixILGPU' fills the target |
+| 18.12.2026 | ( this commit ) | README: chapter 4 'FFN_DX', 'MatrixDX' in the toolbox and in the appendix |
 
