@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.3.0 -->
+﻿<!-- MatrixFFN.csproj 1.3.1 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -13,7 +13,8 @@ Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>
     <Company>Marc Tolkmitt privat -&gt; Apache Licence 2.0</Company>
@@ -76,5 +77,36 @@ Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed
       <PackagePath>\</PackagePath>
     </None>
   </ItemGroup>
+
+  <!-- MatrixDX ( 18.12.26 ): the kernels of Tools\MatrixDX.hlsl are compiled with dxc.exe of the
+       Windows SDK to DXIL ( cs_6_0 ) and embedded as resources 'MatrixFFN.Tools.MatrixDX.<kernel>.dxil'.
+       Only building needs the SDK, using the package does not. Another place: property DxcPath. -->
+  <PropertyGroup>
+    <DxcPath Condition="'$(DxcPath)' == ''">$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe</DxcPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MatrixDXKernel Include="AddScalar;SubtractScalar;AddMatrix;SubtractMatrix;Transpose;MultiplyScalar;MultiplySameSize;Multiply;ToSigmoid;DeriveSigmoid;MeanSquare" />
+  </ItemGroup>
+
+  <!-- IntermediateOutputPath is known only inside a target -->
+  <Target Name="MatrixDX_Paths">
+    <PropertyGroup>
+      <MatrixDXShaderDir>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'MatrixDX'))\</MatrixDXShaderDir>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="MatrixDX_Shader" DependsOnTargets="MatrixDX_Paths" Inputs="$(MSBuildProjectDirectory)\Tools\MatrixDX.hlsl" Outputs="@(MatrixDXKernel->'$(MatrixDXShaderDir)%(Identity).dxil')">
+    <Error Condition="!Exists('$(DxcPath)')" Text="MatrixDX: dxc.exe not found at '$(DxcPath)' ( Windows SDK 10.0.26100 ), set the property DxcPath" />
+    <MakeDir Directories="$(MatrixDXShaderDir)" />
+    <Exec Command="&quot;$(DxcPath)&quot; -T cs_6_0 -E %(MatrixDXKernel.Identity) -Fo &quot;$(MatrixDXShaderDir)%(MatrixDXKernel.Identity).dxil&quot; &quot;$(MSBuildProjectDirectory)\Tools\MatrixDX.hlsl&quot;" />
+  </Target>
+
+  <!-- before 'BeforeBuild': 'PrepareResources' would come too late, its dependencies already took the resources -->
+  <Target Name="MatrixDX_Embed" BeforeTargets="BeforeBuild" DependsOnTargets="MatrixDX_Shader">
+    <ItemGroup>
+      <EmbeddedResource Include="$(MatrixDXShaderDir)%(MatrixDXKernel.Identity).dxil" LogicalName="MatrixFFN.Tools.MatrixDX.%(MatrixDXKernel.Identity).dxil" />
+    </ItemGroup>
+  </Target>
 
 </Project>
