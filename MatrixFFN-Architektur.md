@@ -5,7 +5,7 @@
 > `Matrix` 1.1.9, `DataNet` 1.0.12, `Pattern` 1.0.11.
 > Nicht im Detail gelesen: `MatrixILGPU.cs`, `DataNetILGPU.cs`, `CanvasChart.cs`, `CanvasTopic.cs`, `StopWatch.cs` (siehe Abschnitt 12).
 >
-> **Update 19.12.26:** Abschnitte 1–13 beschreiben den Stand von Oktober 2024 und bleiben so stehen. Den Stand von Paket 1.6.5 (`43f5f3f`) mit drei Matrix-Klassen, drei Netzen, drei Fenstern und dem Zustand jedes Befunds beschreibt **Abschnitt 14**.
+> **Update 19.12.26:** Abschnitte 1–13 beschreiben den Stand von Oktober 2024 und bleiben so stehen. Den Stand von Paket 1.6.5 (`43f5f3f`) mit drei Matrix-Klassen, drei Netzen, drei Fenstern und dem Zustand jedes Befunds beschreibt **Abschnitt 14**; Nachträge bis Paket 1.7.3 (`PredictBlock`, `FitBlock`) stehen in 14.3 bis 14.5.
 
 ---
 
@@ -377,8 +377,32 @@ Dazu `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` (je 0.2.0: Einzelwerte mit 
 | A3 | `MatrixILGPU` | die Kernel-Funktionen (`…_Kernel`) sind `public` und stehen damit in der API des Pakets |
 | A4 | Feldname | `FFN.normalizeData`, aber `FFN_ILGPU`/`FFN_DX.normaliseData` |
 | A5 | Repo | `_site/` und `api/` (docfx) sind vom Stand vor DX und `FFN_ILGPU_Window`; `MatrixFFN.csproj.user` und `FolderProfile.pubxml.user` sind versioniert |
-| A6 | `FFN.SaveData` | speichert nichts, solange `epochsNumber == 0` (ungelerntes Netz), ohne Meldung |
+| A6 | `FFN.SaveData` | speichert nichts, solange `epochsNumber == 0` (ungelerntes Netz), ohne Meldung. **Update 19.12.26:** gilt auch für `FFN_ILGPU` und `FFN_DX`; beim Bau des FitBlock-Tests aufgefallen (Startnetz nicht gespeichert, Laden scheiterte mit `FileNotFoundException`), im Test mit `epochsNumber = 1` vor dem Speichern umgangen, im Paket nicht geändert |
 
 ### 14.4 Block von x
 
 Ein Block von x (viele Eingaben als eine Matrix `( Muster, Knoten )` durch das Netz) gibt für alle drei Netze **bitgleich** dasselbe wie `Predict` je Muster, gemessen am 19.12.26 mit einem Nachbau über die öffentliche Matrix-API (ohne Änderung am Paket). Im Paket gibt es dafür noch keine Funktion; der Entwurf `PredictBlock` vom 30.11.26 (`657b8c5`) liegt nur im Zweig `sicherung-vor-reset-011226`. Zahlen und Entscheidungsvorlage: Messordner.
+
+**Update 19.12.26:** Im Paket gibt es den Block von x inzwischen als `PredictBlock( inputs, window )` in allen drei Netzen (1.7.1 `FFN_ILGPU`, 1.7.2 `FFN` und `FFN_DX`; Abschnitt 14.3, A1).
+
+### 14.5 Lernen im Block (`FitBlock` / `TrainBlock`, Paket 1.7.3)
+
+Seit `c136d30` lernen alle drei Netze auch im Block (Entscheidung 19.12.26: „1 ja 2 ja 3 ja, FitBlock in alle drei Netze“):
+
+- `FitBlock( inputs, outputs, epochs, block = 1, random = null )` neben `Fit`: Ziehung je Epoche wie `Fit`, dann Blöcke zu `block` Mustern (der letzte kleiner); `block = 1` ist Live-Lernen.
+- `TrainBlock( inputs, outputs, index, start, count )` rechnet einen Block wie `Train` in Matrixform `( Muster, Knoten )`:
+  - Die Gewichte bekommen das Mittel über den Block (`1 / count`).
+  - Der Bias wird mit dem Mittel seines Gradienten je Knoten multipliziert (H2 bleibt).
+  - Lernraten und Bias werden je Block als Zeilen wiederholt.
+  - Bei `count = 1` ist er bitgleich zu `Train`.
+- Puffer je Blockgröße (`BlockBuffer`, ein Wörterbuch); `FreeNetMatrices` bzw. bei `FFN` `LoadData` vergessen sie, weil sie nur zu den alten Schichten passen.
+
+Gemessen (README, Anhang „Learning in blocks“):
+- Der Test ist bitgleich zu `Train` und zur Folge `TrainBlock`; der Block gleicht dem Mittel der Einzelschritte bis 5e-16.
+- Elf kaputte Kopien werden alle erkannt.
+- Kachelgrößen: CPU 16–256, ILGPU 256–4096, DX 4096–16384.
+- Bei gleicher Schrittzahl lernt der Block mindestens so gut wie live, bei gleicher Epochenzahl schlechter (ein Block ist ein Schritt).
+
+Offen:
+- **A7:** `FFN_DX` (weniger `FFN_ILGPU`) hat je Block einen festen Aufwand von 10–15 ms. Vermutung, nicht gemessen: `RepeatRow` lädt die Zeilen der Lernraten und des Bias je Block über die CPU-Seite hoch und synchronisiert dafür jedes Mal; dazu kommt der Bias-Schritt auf der CPU.
+- `FitBlock` ist nicht in den Fenstern.
