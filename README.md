@@ -544,6 +544,8 @@ The results stay bit-identical to `Predict`, 0 errors. Small blocks and `Predict
 
 Why an untrained network: training multiplies the bias with the gradient, so after a few epochs it is practically 0 ( down to 1e-217 ). A missing bias then changes nothing, and only the untrained network ( bias -1 to 1, no normalization, inputs / 10 against a saturated sigmoid ) shows it. 'FFN' and 'FFN_DX' have no `PredictBlock` yet.
 
+**Update 19.12.2026 ( package 1.7.2 ):** 'FFN' and 'FFN_DX' have `PredictBlock` too, built the same way. Measured with the block test, built from the commit `c9ff3d4`, calling the functions of the package in all three networks: 0 errors ( the same cases as above, trained and untrained ). A broken copy without the bias in 'FFN' and 'FFN_DX' gives 8 errors, only in these two. Time per 1000 inputs with window 65536: 'FFN_DX' 0.55 ms ( 2-40-20-10-1 ) and 5.7 ms ( 10-256-256-3 ), 'FFN_ILGPU' 1.4 / 21 ms, 'FFN' 3.6 / 195 ms. 'FFN' gains up to 3.4 times on the small network and nothing on the large one: there the work is the multiplication itself.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -602,5 +604,7 @@ Why an untrained network: training multiplies the bias with the gradient, so aft
 | 19.12.2026 | `4944f2e` | package 1.7.0: the zero-matrix of 'MatrixILGPU' is set on the GPU instead of uploaded |
 | 19.12.2026 | `236d790` | README: package 1.7.0 measured, built from `4944f2e` |
 | 19.12.2026 | `b57ad3a` | package 1.7.1: `PredictBlock` in 'FFN_ILGPU' |
-| 19.12.2026 | ( this commit ) | README: `PredictBlock` measured, built from `b57ad3a`, with a broken copy as counter-check |
+| 19.12.2026 | `fcc0c55` | README: `PredictBlock` measured, built from `b57ad3a`, with a broken copy as counter-check |
+| 19.12.2026 | `c9ff3d4` | package 1.7.2: `PredictBlock` in 'FFN' and 'FFN_DX' |
+| 19.12.2026 | ( this commit ) | README: `PredictBlock` of all three networks measured, built from `c9ff3d4`, with a broken copy as counter-check |
 
