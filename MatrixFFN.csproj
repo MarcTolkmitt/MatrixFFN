@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.4.2 -->
+﻿<!-- MatrixFFN.csproj 1.4.3 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -8,13 +8,14 @@
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <Title>MatrixFFN - FeedForwardNetwork with matrix calculations ( allows 'n' hidden layers )</Title>
     <Description>A feed forward network ( FFN ) with sigmoid activation function allowing 'n' hidden layers.
-Twin to the CPU classes are the ILGPU-versions giving you full accelerator speed.
+The network comes in three versions: 'FFN' ( CPU ), 'FFN_ILGPU' ( ILGPU: graphics card or CPU ) and 'FFN_DX' ( DirectX 12 ).
+Each learns live ( 'Fit' ) or in blocks ( 'FitBlock', batch learning ) and predicts one input ( 'Predict' ) or a block of inputs ( 'PredictBlock' ).
 The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( DirectX 12 ) can be used alone as a mathematical library; the network is an example of use.</Description>
     <ImplicitUsings>disable</ImplicitUsings>
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.7.2</Version>
+    <Version>1.7.3</Version>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>

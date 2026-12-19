@@ -41,7 +41,7 @@ namespace MatrixFFN
         /// created on: 18.12.26 ( from 'FFN_ILGPU' 1.5.0 )
         /// last edit: 19.12.26
         /// </summary>
-        public Version version = new("0.2.0");
+        public Version version = new("0.2.1");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -1145,6 +1145,321 @@ namespace MatrixFFN
 
         }   // end: Fit
 
+        // -------------------------------------     FitBlock
+
+        /// <summary>
+        /// The working matrices of 'TrainBlock' for one block size ( every layer ).
+        /// <para>version 0.1, created on: 19.12.26</para>
+        /// </summary>
+        sealed class BlockBuffer
+        {
+            /// <summary>layers ( block, nodes )</summary>
+            public MatrixDX[] layers = null!;
+            /// <summary>layers transposed ( nodes, block )</summary>
+            public MatrixDX[] layersT = null!;
+            /// <summary>errors ( block, nodes )</summary>
+            public MatrixDX[] error = null!;
+            /// <summary>gradients ( block, nodes )</summary>
+            public MatrixDX[] gradient = null!;
+            /// <summary>learn rate of the layer, repeated for every input ( block, nodes )</summary>
+            public MatrixDX[] rate = null!;
+            /// <summary>learn rate of the previous layer, repeated for every input ( block, nodes )</summary>
+            public MatrixDX[] ratePrev = null!;
+            /// <summary>bias, repeated for every input ( block, nodes )</summary>
+            public MatrixDX[] bias = null!;
+            /// <summary>target ( block, nodes of the output layer )</summary>
+            public MatrixDX target = null!;
+
+        }   // end: class BlockBuffer
+
+        /// <summary>
+        /// The buffers of 'TrainBlock', one set for every block size used
+        /// ( the last block of an epoch is often smaller ).
+        /// </summary>
+        readonly Dictionary<int, BlockBuffer> blockBuffers = new( );
+
+        /// <summary>
+        /// Delivers the buffers for a block size, they are created on the first use.
+        /// </summary>
+        /// <param name="block">number of patterns in the block</param>
+        /// <returns>the buffers</returns>
+        BlockBuffer GetBlockBuffer( int block )
+        {
+            if ( !blockBuffers.TryGetValue( block, out BlockBuffer? buffer ) )
+            {   // new block size
+                buffer = new BlockBuffer
+                {
+                    layers = new MatrixDX[ layersNo ],
+                    layersT = new MatrixDX[ layersNo ],
+                    error = new MatrixDX[ layersNo ],
+                    gradient = new MatrixDX[ layersNo ],
+                    rate = new MatrixDX[ layersNo ],
+                    ratePrev = new MatrixDX[ layersNo ],
+                    bias = new MatrixDX[ layersNo ],
+                    target = new MatrixDX( accelerator, block, layersTopic[ layersNo - 1 ], 0.0 )
+                };
+                for ( int pos = 0; pos < layersNo; pos++ )
+                {
+                    buffer.layers[ pos ] = new MatrixDX( accelerator, block, layersTopic[ pos ], 0.0 );
+                    buffer.layersT[ pos ] = new MatrixDX( accelerator, layersTopic[ pos ], block, 0.0 );
+                    buffer.error[ pos ] = new MatrixDX( accelerator, block, layersTopic[ pos ], 0.0 );
+                    buffer.gradient[ pos ] = new MatrixDX( accelerator, block, layersTopic[ pos ], 0.0 );
+                    buffer.rate[ pos ] = new MatrixDX( accelerator, block, layersTopic[ pos ], 0.0 );
+                    buffer.ratePrev[ pos ] = new MatrixDX( accelerator, block, layersTopic[ pos ], 0.0 );
+                    buffer.bias[ pos ] = new MatrixDX( accelerator, block, layersTopic[ pos ], 0.0 );
+
+                }
+                blockBuffers[ block ] = buffer;
+
+            }   // end: new block size
+
+            return ( buffer );
+
+        }   // end: GetBlockBuffer
+
+        /// <summary>
+        /// Frees the GPU memory of the buffers of 'TrainBlock'.
+        /// </summary>
+        void FreeBlockBuffers( )
+        {
+            foreach ( BlockBuffer buffer in blockBuffers.Values )
+            {   // every block size
+                MatrixDX[][] fields = { buffer.layers, buffer.layersT, buffer.error, buffer.gradient,
+                    buffer.rate, buffer.ratePrev, buffer.bias };
+                foreach ( MatrixDX[] field in fields )
+                    foreach ( MatrixDX matrix in field )
+                        matrix?.Dispose( );
+                buffer.target?.Dispose( );
+
+            }   // end: every block size
+            blockBuffers.Clear( );
+
+        }   // end: FreeBlockBuffers
+
+        /// <summary>
+        /// Writes the row ( 1, nodes ) into every row of the target ( block, nodes ):
+        /// the same value for every input of the block.
+        /// </summary>
+        /// <param name="row">source ( 1, nodes ), its GPU-side counts</param>
+        /// <param name="target">target ( block, nodes )</param>
+        static void RepeatRow( MatrixDX row, MatrixDX target )
+        {
+            row.SynchronizeCPU( );
+            for ( int pos = 0; pos < target.sizeX; pos++ )
+                for ( int node = 0; node < target.sizeY; node++ )
+                    target.data[ pos, node ] = row.data[ 0, node ];
+            target.SynchronizeGPU( );
+
+        }   // end: RepeatRow
+
+        /// <summary>
+        /// Trains the network with a block of input/output patterns in one step ( batch learning ).
+        /// <para>The patterns are 'inputLayers[ index[ start + k ] ]' for k = 0 .. count - 1,
+        /// so 'FitBlock' can work on a shuffled order without a copy.</para>
+        /// <para>The rules of 'Train' stay: forward, error and gradient are calculated for all patterns
+        /// at once; the weights get the mean of the block ( 1 / count ), the bias is multiplied with the
+        /// mean of its gradient over the block. With count = 1 it calculates exactly like 'Train'.</para>
+        /// </summary>
+        /// <param name="inputLayers">input layers</param>
+        /// <param name="outputLayers">output layers</param>
+        /// <param name="index">order of the patterns</param>
+        /// <param name="start">first place in 'index'</param>
+        /// <param name="count">number of patterns in the block</param>
+        /// <returns>sum of the error values of the patterns ( each like 'Train' )</returns>
+        public double TrainBlock( double[][] inputLayers, double[][] outputLayers, int[] index, int start, int count )
+        {
+            if ( ( count < 1 ) || ( start < 0 ) || ( start + count > index.Length ) )
+                throw new ArgumentException(
+                    "FFN_DX.TrainBlock: the block has to be inside the index, Abort!",
+                        "( ( count < 1 ) || ( start < 0 ) || ( start + count > index.Length ) )" );
+
+            stopWatchTrain.Start();
+            BlockBuffer buffer = GetBlockBuffer( count );
+            int outputs = layersTopic[ layersNo - 1 ];
+            for ( int pos = 0; pos < count; pos++ )
+            {   // the patterns as rows of the block
+                double[] inputData = inputLayers[ index[ start + pos ] ];
+                double[] outputData = outputLayers[ index[ start + pos ] ];
+                if ( ( inputData.Length != layersTopic[ 0 ] ) || ( outputData.Length != outputs ) )
+                    throw new ArgumentException(
+                        "FFN_DX.TrainBlock: data has to fit to the network layers, Abort!",
+                            "( ( inputData.Length != layersTopic[ 0 ] ) || ( outputData.Length != outputs ) )" );
+                if ( normaliseData )
+                {
+                    inputData = NormInputArray( inputData );
+                    outputData = NormOutputArray( outputData );
+                }
+                for ( int node = 0; node < inputData.Length; node++ )
+                    buffer.layers[ 0 ].data[ pos, node ] = inputData[ node ];
+                for ( int node = 0; node < outputs; node++ )
+                    buffer.target.data[ pos, node ] = outputData[ node ];
+
+            }   // end: the patterns as rows of the block
+            buffer.layers[ 0 ].SynchronizeGPU( );
+            buffer.target.SynchronizeGPU( );
+            MatrixDX.Transpose( buffer.layers[ 0 ], buffer.layersT[ 0 ] );
+            // the learn rates can be changed by 'DataNetInit' and 'SetLearningRate'
+            for ( int pos = 1; pos < layersNo; pos++ )
+            {
+                RepeatRow( learnRateT[ pos ], buffer.rate[ pos ] );
+                if ( normaliseData )
+                    RepeatRow( learnRateTprev[ pos ], buffer.ratePrev[ pos ] );
+
+            }
+            // the forward step for all patterns at once
+            for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
+            {
+                MatrixDX.Multiply( weights[ pos ], buffer.layers[ pos ], buffer.layers[ pos + 1 ] );
+                RepeatRow( biasT[ pos + 1 ], buffer.bias[ pos + 1 ] );
+                buffer.layers[ pos + 1 ].AddMatrix( buffer.bias[ pos + 1 ] );
+                buffer.layers[ pos + 1 ].ToSigmoid();
+                MatrixDX.Transpose( buffer.layers[ pos + 1 ], buffer.layersT[ pos + 1 ] );
+
+            }
+            // first loop is writing the errors into the gradients ( like 'Train' )
+            for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
+            {
+                if ( pos == ( layersNo - 1 ) )
+                    MatrixDX.SubtractMatrix( buffer.target, buffer.layers[ pos ], buffer.error[ pos ] );
+                else
+                    MatrixDX.Multiply( weightsT[ pos ], buffer.error[ pos + 1 ], buffer.error[ pos ] );
+                MatrixDX.DeriveSigmoid( buffer.layers[ pos ], buffer.gradient[ pos ] );
+                buffer.gradient[ pos ].MultiplySameSize( buffer.error[ pos ] );
+                buffer.gradient[ pos ].MultiplySameSize( buffer.rate[ pos ] );
+                if ( normaliseData )
+                    buffer.gradient[ pos ].MultiplySameSize( buffer.ratePrev[ pos ] );
+
+            }
+            // now the errors will be corrected: the weights with the mean of the block
+            for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
+            {
+                MatrixDX.Multiply( buffer.gradient[ pos ], buffer.layersT[ pos - 1 ], deltaWeights[ pos - 1 ] );
+                if ( count > 1 )
+                    deltaWeights[ pos - 1 ].MultiplyScalar( 1.0 / count );
+                weights[ pos - 1 ].AddMatrix( deltaWeights[ pos - 1 ] );
+                MatrixDX.Transpose( weights[ pos - 1 ], weightsT[ pos - 1 ] );
+                if ( count == 1 )
+                    biasT[ pos ].MultiplySameSize( buffer.gradient[ pos ] );
+                else
+                {   // the bias is multiplied with the mean of its gradient over the block
+                    buffer.gradient[ pos ].SynchronizeCPU( );
+                    biasT[ pos ].SynchronizeCPU( );
+                    for ( int node = 0; node < layersTopic[ pos ]; node++ )
+                    {
+                        double gradient = 0;
+                        for ( int row = 0; row < count; row++ )
+                            gradient += buffer.gradient[ pos ].data[ row, node ];
+                        biasT[ pos ].data[ 0, node ] *= gradient / count;
+
+                    }
+                    biasT[ pos ].SynchronizeGPU( );
+
+                }   // end: the bias is multiplied with the mean of its gradient over the block
+
+            }
+            // the error value of every pattern like 'MS_Sum' in 'Train'
+            buffer.error[ layersNo - 1 ].SynchronizeCPU( );
+            double errorBlock = 0;
+            for ( int row = 0; row < count; row++ )
+            {
+                double sum = 0;
+                for ( int node = 0; node < outputs; node++ )
+                    sum += buffer.error[ layersNo - 1 ].data[ row, node ] * buffer.error[ layersNo - 1 ].data[ row, node ];
+                errorBlock += Math.Sqrt( sum );
+
+            }
+            stopWatchTrain.Stop();
+            timeTrain = stopWatchTrain.ToString();
+
+            return ( errorBlock );
+
+        }   // end: TrainBlock
+
+        /// <summary>
+        /// Trains full epochs like 'Fit' and presents every data pair once per epoch in random order,
+        /// but in blocks of 'block' patterns ( 'TrainBlock' ).
+        /// <para>block = 1: live learning, one pattern per step like 'Fit'.
+        /// block &gt; 1: batch learning, the weights are changed once per block with the mean of the block.
+        /// The last block of an epoch is smaller, if the number of patterns does not fit.</para>
+        /// <para>Normalizes the data automatic ( recommended ).</para>
+        /// </summary>
+        /// <param name="inputArrayField">input layers</param>
+        /// <param name="outputArrayField">output layers</param>
+        /// <param name="epochsIn">epochs to train</param>
+        /// <param name="block">patterns per learning step ( 1 = live learning )</param>
+        /// <param name="random">random generator for the order ( for repeatable runs ), else a new one</param>
+        /// <returns>result of the training</returns>
+        public string FitBlock( double[][] inputArrayField, double[][] outputArrayField,
+            long epochsIn, int block = 1, Random? random = null )
+        {
+            bool okData = true;
+            foreach ( double[] inputArray in inputArrayField )
+                okData &= ( inputArray.Length == layersTopic[ 0 ] );
+            foreach ( double[] outputArray in outputArrayField )
+                okData &= ( outputArray.Length == layersTopic[ layersNo - 1 ] );
+            if ( !okData )
+                throw new ArgumentException(
+                    "FFN_DX.FitBlock: data has to fit to the network layers, Abort!",
+                        "( 'any' ( inputLayer.Length != layersTopic[ 0 ] )" +
+                        "\r\n|| 'any' ( outputLayer.Length != layersTopic[ layersNo -1 ] ) )" );
+            if ( ( inputArrayField.Length < 1 ) || ( inputArrayField.Length != outputArrayField.Length ) )
+                throw new ArgumentException(
+                    "FFN_DX.FitBlock: at least one data pair is needed, the same count of inputs and outputs, Abort!",
+                    "( ( inputArrayField.Length < 1 ) || ( inputArrayField.Length != outputArrayField.Length ) )" );
+            if ( epochsIn < 1 )
+                throw new ArgumentOutOfRangeException( nameof( epochsIn ),
+                    "FFN_DX.FitBlock: at least 1 epoch is needed, Abort!" );
+            if ( block < 1 )
+                throw new ArgumentOutOfRangeException( nameof( block ),
+                    "FFN_DX.FitBlock: the block has to be at least 1, Abort!" );
+
+            stopWatchFit.Start();
+
+            if ( ( normaliseData ) && ( epochsNumber == 0 ) )
+                DataNetInit( inputArrayField, outputArrayField );
+            errorSum = 0;
+
+            random ??= new Random( );
+            int[] index = new int[ inputArrayField.Length ];
+            for ( int epochsLoop = 0; epochsLoop < epochsIn; epochsLoop++ )
+            {   // one epoch
+                // the same drawing as in 'Fit'
+                List<int> drawPool = new();
+                for ( int drawPoolIndex = 0; drawPoolIndex < inputArrayField.Length; drawPoolIndex++ )
+                    drawPool.Add( drawPoolIndex );
+                for ( int drawPoolIndex = 0; drawPoolIndex < inputArrayField.Length; drawPoolIndex++ )
+                {
+                    int pos = random.Next( 0, drawPool.Count );
+                    index[ drawPoolIndex ] = drawPool[ pos ];
+                    drawPool.RemoveAt( pos );
+
+                }
+                for ( int start = 0; start < index.Length; start += block )
+                    errorSum += TrainBlock( inputArrayField, outputArrayField, index, start,
+                        Math.Min( block, index.Length - start ) );
+                epochsNumber++;
+
+            }   // end: one epoch
+            stopWatchFit.Stop( );
+            timeFit = stopWatchFit.ToString( );
+            errorMedian = errorSum / epochsIn;
+            string text = $"FitBlock ( block {block} ) for {epochsIn} epochs complete:\n"
+                + $"epochs sum: {epochsNumber}\n"
+                + $"error sum: \t\t\t{errorSum}\n"
+                + $"medium error: \t\t{errorMedian}\n"
+                + $"error sum / epochs: \t\t{( errorSum / epochsIn )}\n"
+                + $"medium error / epochs: \t{( errorMedian / epochsIn )}\n"
+                + $"duration of this 'FitBlock': {timeFit}.\n"
+                + "------------------------------------\n";
+            // fill the lists
+            listEpochs.Add( epochsNumber );
+            listErrorAmount.Add( errorMedian );
+            fitText = text;
+
+            return ( text );
+
+        }   // end: FitBlock
+
         /// <summary>
         /// Trains full epochs ( complete datasets ) and presents every data pair once to
         /// 'Train_LocalData' randomly.
@@ -1538,6 +1853,7 @@ namespace MatrixFFN
             targetT?.Dispose( );
             dNetInput?.Dispose( );    // the learning values of 'DataNetInit' ( 17.12.26 )
             dNetOutput?.Dispose( );
+            FreeBlockBuffers( );      // the buffers of 'TrainBlock' fit only these layers ( 19.12.26 )
             netLayers0IsLocal = false;
 
         }   // end: FreeNetMatrices
