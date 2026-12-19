@@ -5,7 +5,7 @@
 > `Matrix` 1.1.9, `DataNet` 1.0.12, `Pattern` 1.0.11.
 > Nicht im Detail gelesen: `MatrixILGPU.cs`, `DataNetILGPU.cs`, `CanvasChart.cs`, `CanvasTopic.cs`, `StopWatch.cs` (siehe Abschnitt 12).
 >
-> **Update 19.12.26:** Abschnitte 1–13 beschreiben den Stand von Oktober 2024 und bleiben so stehen. Den Stand von Paket 1.6.5 (`43f5f3f`) mit drei Matrix-Klassen, drei Netzen, drei Fenstern und dem Zustand jedes Befunds beschreibt **Abschnitt 14**; Nachträge bis Paket 1.7.3 (`PredictBlock`, `FitBlock`) stehen in 14.3 bis 14.5.
+> **Update 19.12.26:** Abschnitte 1–13 beschreiben den Stand von Oktober 2024 und bleiben so stehen. Den Stand von Paket 1.6.5 (`43f5f3f`) mit drei Matrix-Klassen, drei Netzen, drei Fenstern und dem Zustand jedes Befunds beschreibt **Abschnitt 14**; Nachträge bis Paket 1.7.3 (`PredictBlock`, `FitBlock`) stehen in 14.3 bis 14.5. **Update 19.12.26:** Paket 1.7.4 (A7 behoben, Blockgröße in den Fenstern) am Ende von 14.5.
 
 ---
 
@@ -406,3 +406,11 @@ Gemessen (README, Anhang „Learning in blocks“):
 Offen:
 - **A7:** `FFN_DX` (weniger `FFN_ILGPU`) hat je Block einen festen Aufwand von 10–15 ms. Vermutung, nicht gemessen: `RepeatRow` lädt die Zeilen der Lernraten und des Bias je Block über die CPU-Seite hoch und synchronisiert dafür jedes Mal; dazu kommt der Bias-Schritt auf der CPU.
 - `FitBlock` ist nicht in den Fenstern.
+
+**Update 19.12.26 (Paket 1.7.4, `32141b5`; Entscheidungen „1 ja 2 ja und recommended Blockgröße als standard anzeigen“, „ja, A7-Fix in beide Netze, dann README“):**
+- **A7 erledigt.** Schrittweise gemessen an einer Kopie von `FFN_DX`: Lernraten und Bias liefen je Block über die CPU-Seite (`SynchronizeCPU` = voller Umlauf zur Grafikkarte). Behoben in `FFN_ILGPU` und `FFN_DX` ohne Änderung der Rechnung:
+  - `BlockBuffer.ratesUploaded`: Lernratenzeilen einmal je Blockgröße hochladen; `ForgetBlockRates( )` in `DataNetInit` und `SetLearningRate`.
+  - `biasOnCpu`: nach einem Block mit `count > 1` ist die CPU-Seite des Bias aktuell, `RepeatRow( …, rowOnCpu )` lädt ihn dann nicht erneut herunter; `Train`, `Train_LocalData`, ein Block mit `count = 1` und `FreeBlockBuffers` setzen ihn zurück.
+  - Test: neuer Fall gemischte Folge gegen `FFN` (bis 1,3e-16), 136/136; vier kaputte Kopien, drei vom neuen Fall erkannt, die vierte (Bias nie mehr herunterladen) nur von den alten Fällen.
+  - `FFN_ILGPU` 1,1- bis 1,6-mal schneller in beiden Reihenfolgen; `FFN_DX` streut zwischen zwei Läufen desselben Baus bis Faktor 5 (Ursache offen).
+- **Fenster:** Feld „block size ( 1 = Fit )“ in allen drei Fenstern, Vorgabe 64 / 1024 / 4096 (gemessen schnellste Blockgröße je Netz); 1 lernt wie bisher mit `Fit`. Nicht geklickt.

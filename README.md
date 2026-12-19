@@ -40,6 +40,10 @@ I would prefer to use the Excel sources and that's why the **'FFN_Window'** is u
     double[ ][ ] results = net.PredictBlock( inputs );           // all inputs at once
 ```
 
+**Update 19.12.2026 ( package 1.7.4 ):** 'FFN_ILGPU' and 'FFN_DX' learn in blocks up to 1.6 times faster: the learning rates are uploaded once per network instead of once per block, and the bias is not downloaded again when its CPU-side is current. The results are the same as before ( measured in the appendix, "Learning in blocks faster" ).
+
+![TrainBlock speed, network 2-40-20-10-1](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/trainblock-2-40-20-10-1.png)
+
 ## <u>2.the twin of **'FFN'** is **'FFN_ILGPU'**</u>
 
 Having found **ILGPU** for C# led to the twin of **'FFN'**. **ILGPU** is giving you the ability to use the **GPU** for your own needs and me the possibility to offer the **'FFN'** as **'FFN_ILGPU'**.
@@ -117,6 +121,8 @@ There is a demo program for the whole project.
 **Update 17.12.2026 ( package 1.5.7 ):** the menu "Data / ILGPU device" chooses the device of the ILGPU classes ( "Auto": the first GPU that can calculate in `double`, else the CPU; "GPU"; "CPU" ). Choose it before opening the FFN_ILGPU window; afterwards it is locked and shows the device in use. "Show the ILGPU devices" tells which devices can not calculate in `double` and which `gpuNumber` each usable GPU has.
 
 **Update 17.12.2026 ( package 1.5.8 ):** the menu "Data / ILGPU device" is gone again. Instead the menu **'FFN'** has three items "Open an FFN_ILGPU window ( Auto / GPU / CPU )": every click opens a new **'FFN_ILGPU_Window'** with its own network on the chosen device, so one simulation can run on the CPU and another one on the GPU at the same time. The title shows the network file ( `FFN_ILGPU_<device>_<number>.network`, the lowest number that no open window uses ) and the device. Closing a window with X ends it for real: the automatic training stops, and the network frees its GPU memory after the running work.
+
+**Update 19.12.2026 ( package 1.7.4 ):** the three network windows have a field "block size ( 1 = Fit )" under the training buttons. With 1 they learn with `Fit` like before, with a larger number with `FitBlock` in blocks of that size ( "train" and the automatic training ). The field starts with the block size measured as fastest for the network: 64 in the 'FFN_Window', 1024 in the 'FFN_ILGPU_Window', 4096 in the 'FFN_DX_Window' ( appendix, "Learning in blocks faster" ). Remember that a block is one learning step: for the same result it needs more epochs.
 
 ### <u>4. FFN_DX</u>
 
@@ -604,7 +610,110 @@ With the same number of learning steps a block learns at least as well as live l
 | | 256 | 20,000 | 96,000 | 22,000 |
 | | 16384 | 17,000 | 128,000 | 233,000 |
 
-The tile sizes found: on the CPU a block brings up to 6 times the speed and nothing more from about 16 to 256 patterns. 'FFN_ILGPU' is fastest from 256 to 4096 patterns, on the large network slower again with 16384. 'FFN_DX' needs 4096 to 16384 patterns: each block costs it about 10 to 15 ms, also a small one. Measured were the block sizes 1, 4, 16, 64, 256, 1024, 4096 and 16384; the table shows a part of them.
+The tile sizes found: on the CPU a block brings up to 6 times the speed and nothing more from about 16 to 256 patterns. 'FFN_ILGPU' is fastest from 256 to 4096 patterns, on the large network slower again with 16384. 'FFN_DX' needs 4096 to 16384 patterns: each block costs it about 10 to 15 ms, also a small one. Measured were the block sizes 1, 4, 16, 64, 256, 1024, 4096 and 16384; the table shows a part of them. **Update 19.12.2026 ( package 1.7.4 ):** all of them, measured again after the fix below, are in the next section.
+
+#### Learning in blocks faster ( package 1.7.4, 19.12.2026 )
+
+**Why a block was slow on the GPU.** `TrainBlock` repeats the learning rates and the bias of each layer for every pattern of the block ( one row per pattern ). Up to 1.7.3 it did that per block over the CPU-side: download the row, write it `count` times, upload it. In 'FFN_DX' every download is a full round trip to the graphics card ( readback buffer, flush, fence ). Measured step by step with a copy of 'FFN_DX' on the RTX 5060 Ti ( one `TrainBlock`, milliseconds, the same results bit-identical ):
+
+| Network | block | before | without the copies of rates and bias |
+|-|-|-|-|
+| 2-40-20-10-1 | 16 | 10.16 | 6.47 |
+| 2-40-20-10-1 | 4096 | 27.89 | 20.42 |
+| 10-256-256-3 | 16 | 10.21 | 4.87 |
+| 10-256-256-3 | 4096 | 58.89 | 48.04 |
+| 10-256-256-3, normalized | 16 | 14.30 | 6.61 |
+| 10-256-256-3, normalized | 4096 | 42.42 | 12.62 |
+
+**The fix**, the same in 'FFN_ILGPU' and 'FFN_DX' ( the calculation itself is not changed ):
+- The rows of learning rates are uploaded once per block size and kept; `DataNetInit` and `SetLearningRate` make them be uploaded again.
+- After a block of more than one pattern the bias was calculated on the CPU-side and uploaded, so the CPU-side is current: the next block does not download it again. `Train`, a block of one pattern ( calculated on the GPU ) and loading a network mark the CPU-side as old.
+
+**Tests**, built from the commit `32141b5` ( `1.7.4+32141b5…` ), on the Intel Core i7-14700KF with the RTX 5060 Ti:
+
+| Case | Result |
+|-|-|
+| all cases of package 1.7.3 ( table "Learning in blocks" ) | 0 errors |
+| new: a mixed sequence on 'FFN_ILGPU' and 'FFN_DX' against 'FFN' ( the same network file ): `TrainBlock` of different sizes, `Train` of one pattern between them, a block of one pattern, `SetLearningRate` twice, `DataNetInit`; parabola and wave | equal to at most 1.3e-16 relative, the error sums equal to at most 3e-15 ( the rounding of `double` ) |
+| the whole test | 136 of 136 good |
+
+The broken copies were made from the same code before its version numbers were set ( only the comments differ ).
+| broken copy: `SetLearningRate` does not upload the rates again | 4 errors ( the new case ) |
+| broken copy: `Train` does not mark the CPU-side of the bias as old | 4 errors ( the new case, 5.7e-7 to 2e-6 relative ) |
+| broken copy: the bias is never downloaded again | 8 errors ( the cases of 1.7.3; the new case does not find it, probably because the bias becomes very small when it is multiplied with its gradient ) |
+| broken copy: `DataNetInit` does not upload the rates again | 4 errors ( the new case ) |
+
+**Speed** ( `TrainBlock`, patterns per second, 16384 random patterns, about 3 s per point, two runs of the same build one after the other; run 1 / run 2 ):
+
+| Network | block | 'FFN' | 'FFN_ILGPU' | 'FFN_DX' |
+|-|-|-|-|-|
+| 2-40-20-10-1 | 1 | 45,496 / 42,893 | 1,498 / 1,803 | 175 / 358 |
+| | 4 | 111,254 / 95,749 | 3,382 / 5,034 | 422 / 846 |
+| | 16 | 161,092 / 166,489 | 17,060 / 18,889 | 2,031 / 4,306 |
+| | 64 | 211,396 / 222,363 | 61,271 / 67,728 | 10,672 / 17,743 |
+| | 256 | 236,161 / 227,553 | 186,610 / 191,037 | 47,170 / 61,276 |
+| | 1024 | 236,231 / 223,226 | 306,356 / 323,317 | 96,053 / 236,015 |
+| | 4096 | 230,881 / 223,389 | 494,596 / 466,083 | 415,560 / 625,738 |
+| | 16384 | 221,989 / 213,373 | 390,568 / 393,837 | 711,995 / 913,827 |
+| 10-256-256-3 | 1 | 1,120 / 1,171 | 1,339 / 1,277 | 219 / 135 |
+| | 4 | 1,670 / 1,753 | 4,302 / 4,159 | 311 / 302 |
+| | 16 | 1,998 / 2,144 | 15,140 / 14,799 | 1,370 / 2,025 |
+| | 64 | 2,080 / 2,258 | 39,512 / 39,219 | 6,105 / 10,723 |
+| | 256 | 2,171 / 2,256 | 70,804 / 71,401 | 11,089 / 25,317 |
+| | 1024 | 2,103 / 2,232 | 78,082 / 81,179 | 48,033 / 30,320 |
+| | 4096 | 1,724 / 1,953 | 76,384 / 78,234 | 57,425 / 97,327 |
+| | 16384 | 853 / 878 | 35,985 / 36,334 | 61,508 / 70,130 |
+| 41-62-50-38 | 1 | 10,503 / 10,000 | 2,050 / 2,041 | 151 / 80 |
+| | 4 | 16,658 / 15,540 | 6,616 / 6,501 | 299 / 234 |
+| | 16 | 19,783 / 20,186 | 24,566 / 24,626 | 2,055 / 1,824 |
+| | 64 | 20,508 / 21,248 | 71,656 / 77,194 | 4,951 / 11,135 |
+| | 256 | 21,258 / 21,982 | 152,376 / 163,099 | 11,871 / 8,816 |
+| | 1024 | 21,346 / 21,159 | 198,214 / 179,428 | 35,866 / 103,983 |
+| | 4096 | 20,695 / 21,433 | 225,442 / 230,579 | 96,762 / 128,477 |
+| | 16384 | 20,287 / 19,505 | 198,375 / 203,084 | 172,647 / 281,045 |
+
+![TrainBlock speed, network 10-256-256-3](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/trainblock-10-256-256-3.png)
+
+![TrainBlock speed, network 41-62-50-38](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/trainblock-41-62-50-38.png)
+
+'FFN' and 'FFN_ILGPU' repeat their numbers within about 15 % from block 16 on ( with blocks of 1 and 4 'FFN_ILGPU' up to 1.5 times ). 'FFN_DX' does not: the same build gives up to 5 times other numbers in two runs ( e.g. 10-256-256-3 with block 256: 11,089 and 25,317 ); the cause was not found. Read its numbers as a range.
+
+**Before and after the fix.** 'FFN_ILGPU' of package 1.7.3 and 1.7.4 measured one after the other in both orders: the fix is faster in both, by 1.2 to 1.6 times on 2-40-20-10-1, 1.1 to 1.6 times on 10-256-256-3 and 1.25 to 1.46 times on 41-62-50-38. For 'FFN_DX' the fix gave mostly 1.4 to 2.9 times, but with its scatter single points between 0.5 and 11.9 times; that comparison is not reliable.
+
+![FFN_ILGPU before and after the fix](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/ffn-ilgpu-1.7.3-1.7.4.png)
+
+**Which block size.** Fastest on this computer: 'FFN' from 64 patterns on ( more brings little, the large network gets slower from 4096 ), 'FFN_ILGPU' from 1024 to 4096, 'FFN_DX' from 4096 to 16384. The windows start with 64, 1024 and 4096. On another computer measure again with the test; a block is one learning step, so a larger block needs more epochs ( next table ).
+
+**Learning quality** with package 1.7.4 ( 'FFN', normalized, mean absolute error divided by the range of the outputs, 4 start networks: median ( best - worst ); run 1 and run 2 with other start networks ):
+
+| Data | way | run 1 | run 2 |
+|-|-|-|-|
+| parabola | `Fit`, 2000 epochs | 0.0505 ( 0.0416 - 0.0853 ) | 0.0532 ( 0.0419 - 0.2809 ) |
+| | block 1, 2000 epochs ( 42000 steps ) | 0.0442 ( 0.0385 - 0.1614 ) | 0.0521 ( 0.0425 - 0.2809 ) |
+| | block 2, 42000 steps | 0.0300 ( 0.0229 - 0.0825 ) | 0.0401 ( 0.0294 - 0.2753 ) |
+| | block 2, 2000 epochs | 0.0596 ( 0.0329 - 0.0957 ) | 0.0716 ( 0.0561 - 0.2808 ) |
+| | block 4, 42000 steps | 0.0320 ( 0.0241 - 0.0882 ) | 0.0449 ( 0.0330 - 0.2542 ) |
+| | block 4, 2000 epochs | 0.2411 ( 0.1081 - 0.2638 ) | 0.2417 ( 0.1912 - 0.2816 ) |
+| | block 8, 42000 steps | 0.0287 ( 0.0250 - 0.0807 ) | 0.0394 ( 0.0245 - 0.0570 ) |
+| | block 8, 2000 epochs | 0.2753 ( 0.2628 - 0.2788 ) | 0.2777 ( 0.2733 - 0.2803 ) |
+| | block 21 ( all ), 42000 steps | 0.0286 ( 0.0246 - 0.0734 ) | 0.0401 ( 0.0248 - 0.0549 ) |
+| | block 21 ( all ), 2000 epochs | 0.2800 ( 0.2788 - 0.2807 ) | 0.2803 ( 0.2798 - 0.2806 ) |
+| wave | `Fit`, 2000 epochs | 0.1213 ( 0.1205 - 0.1219 ) | 0.1205 ( 0.1202 - 0.1252 ) |
+| | block 1, 2000 epochs ( 80000 steps ) | 0.1221 ( 0.1206 - 0.1238 ) | 0.1219 ( 0.1191 - 0.1244 ) |
+| | block 4, 80000 steps | 0.1214 ( 0.1196 - 0.1224 ) | 0.1206 ( 0.1194 - 0.1215 ) |
+| | block 4, 2000 epochs | 0.1349 ( 0.1246 - 0.1505 ) | 0.1308 ( 0.1233 - 0.1532 ) |
+| | block 8, 80000 steps | 0.1214 ( 0.1196 - 0.1224 ) | 0.1204 ( 0.1196 - 0.1207 ) |
+| | block 8, 2000 epochs | 0.1568 ( 0.1440 - 0.1806 ) | 0.1505 ( 0.1433 - 0.1761 ) |
+| | block 16, 80000 steps | 0.1215 ( 0.1195 - 0.1227 ) | 0.1206 ( 0.1196 - 0.1214 ) |
+| | block 16, 2000 epochs | 0.1736 ( 0.1637 - 0.1945 ) | 0.1682 ( 0.1648 - 0.1895 ) |
+| | block 40 ( all ), 80000 steps | 0.1213 ( 0.1195 - 0.1223 ) | 0.1205 ( 0.1196 - 0.1206 ) |
+| | block 40 ( all ), 2000 epochs | 0.2023 ( 0.1907 - 0.2143 ) | 0.2007 ( 0.1941 - 0.2084 ) |
+
+![Learning quality on the parabola](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/quality-parabola.png)
+
+The same picture as with 1.7.3: with the same number of learning steps a block learns at least as well as `Fit`, with the same number of epochs it learns less. A single start network can stay bad ( worst 0.28 on the parabola: it did not learn ); the median shows the usual case.
+
+The charts are drawn with PowerPoint from the numbers of these tables.
 
 #### Not covered
 
@@ -617,8 +726,8 @@ The tile sizes found: on the CPU a block brings up to 6 times the speed and noth
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one. **Update 17.12.2026 ( package 1.5.13 ):** 'DataNetILGPU' frees these matrices now ( table "GPU buffers of 'DataNetInit'" ); the test with several windows was not run again. **Update 18.12.2026 ( measured with package 1.5.15 ):** a GPU window beside a CPU window, clicked on the RTX 5060 Ti and on the Arc B570: the titles name the device, both learn during the automatic training, X on the GPU window ends it while the CPU window learns on, no exception, no dialog. On the RTX the GPU memory of the process was 12 MB at the start, 162 MB with both windows and 148 MB afterwards, also after three more windows trained and closed.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
 - 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, a buffer of more than 2 GB, two devices in one program, a lost device ( driver reset ). **Update 18.12.2026 ( package 1.6.4 ):** the same for 'FFN_DX'; it has no window yet. **Update 18.12.2026 ( package 1.6.5 ):** 'FFN_DX_Window' is there; loading Excel data in it was not measured ( the test copy with the file name given exists only for the other two windows ). **Update 19.12.2026 ( measured with package 1.6.5 ):** on a NVIDIA RTX 5060 Ti the tests of 'MatrixDX' and 'FFN_DX' ran with 0 errors, a buffer of 2059 MB was created and calculated right, the speed is measured ( table "'MatrixDX' and 'FFN_DX' on a graphics card" ). Still not measured: buffers larger than 2059 MB, the Intel Arc, two devices in one program, a lost device, the 'FFN_DX_Window' on a graphics card and loading Excel data in it.
-- `FitBlock` in the windows: the demo still learns with `Fit`. `FitBlock` was measured only through the test, on the RTX 5060 Ti and the CPU; not on the Intel Arc or WARP, and the learning quality only with 'FFN'.
-- Why a block costs 'FFN_DX' about 10 to 15 ms also when it is small: not measured step by step. Suspected are the rows of learning rates and bias, which are copied per block over the CPU-side.
+- `FitBlock` in the windows: the demo still learns with `Fit`. `FitBlock` was measured only through the test, on the RTX 5060 Ti and the CPU; not on the Intel Arc or WARP, and the learning quality only with 'FFN'. **Update 19.12.2026 ( package 1.7.4 ):** the windows have the block size field ( chapter 3 ); built and the code of "train" and the automatic training read, but the windows were not clicked with a block size.
+- Why a block costs 'FFN_DX' about 10 to 15 ms also when it is small: not measured step by step. Suspected are the rows of learning rates and bias, which are copied per block over the CPU-side. **Update 19.12.2026 ( package 1.7.4 ):** measured step by step and fixed ( "Learning in blocks faster" ). Still open: why 'FFN_DX' scatters up to 5 times between two runs of the same build.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
 #### Test history
@@ -670,5 +779,7 @@ The tile sizes found: on the CPU a block brings up to 6 times the speed and noth
 | 19.12.2026 | `c9ff3d4` | package 1.7.2: `PredictBlock` in 'FFN' and 'FFN_DX' |
 | 19.12.2026 | `3621c05` | README: `PredictBlock` of all three networks measured, built from `c9ff3d4`, with a broken copy as counter-check |
 | 19.12.2026 | `c136d30` | package 1.7.3: `FitBlock` and `TrainBlock` in all three networks ( live or batch learning ) |
-| 19.12.2026 | ( this commit ) | README: `FitBlock` measured, built from `c136d30`, with eleven broken copies; block sizes for speed and learning quality |
+| 19.12.2026 | `24044a0` | README: `FitBlock` measured, built from `c136d30`, with eleven broken copies; block sizes for speed and learning quality |
+| 19.12.2026 | `32141b5` | package 1.7.4: rates uploaded once, bias not downloaded again when current ( 'FFN_ILGPU', 'FFN_DX' ); block size field in the three windows |
+| 19.12.2026 | ( this commit ) | README: package 1.7.4 measured, built from `32141b5`, with four broken copies; all block sizes, charts drawn with PowerPoint |
 
