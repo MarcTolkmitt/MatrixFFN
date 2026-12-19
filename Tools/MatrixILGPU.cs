@@ -54,9 +54,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 18.12.26
+        /// last edit: 19.12.26
         /// </summary>
-        public Version version = new("1.4.1");
+        public Version version = new("1.5.0");
 
         /// <summary>
         /// ILGPU: highest level i s the 'Context' ( GPU [ 0, ... ] )
@@ -613,7 +613,11 @@ namespace MatrixFFN.Tools
             // creation of the data object on the GPU
             dataBuffer = accelerator.Allocate2DDenseX<double>( new Index2D( sizeX, sizeY ) );
             dataIl = dataBuffer.View;
-            dataIl.CopyFromCPU( data );
+            // the zero-matrix is set on the GPU, nothing to upload
+            if ( val == 0 )
+                dataBuffer.MemSetToZero( );
+            else
+                dataIl.CopyFromCPU( data );
             // definition of the 'Action's -> loading of the kernel functions
             actionAddScalar_instance = accelerator.LoadAutoGroupedStreamKernel<
                 Index2D,
