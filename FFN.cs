@@ -40,9 +40,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 18.12.26
+        /// last edit: 19.12.26
         /// </summary>
-        public Version version = new("1.5.0");
+        public Version version = new("1.6.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -753,6 +753,73 @@ namespace MatrixFFN
             return (outputLayer);
 
         }   // end: Predict
+
+        /// <summary>
+        /// This function makes a 'feed forward predict' on many inputs at once: a block of inputs
+        /// is pushed through the net as one matrix ( inputs, nodes ).
+        /// <para>The result is the same as calling 'Predict' for every input. The inputs are
+        /// tiled into windows, so the memory is not the limit.</para>
+        /// </summary>
+        /// <param name="inputLayers">field of inputs ( one input layer each )</param>
+        /// <param name="window">number of inputs in one tile</param>
+        /// <returns>field of predicted outputs</returns>
+        public double[][] PredictBlock( double[][] inputLayers, int window = 4096 )
+        {
+            if ( window < 1 )
+                throw new ArgumentException(
+                    "FFN.PredictBlock: the window has to be at least 1, Abort!", "( window < 1 )" );
+            foreach ( double[] inputLayer in inputLayers )
+                if ( inputLayer.Length != layersTopic[ 0 ] )
+                    throw new ArgumentException(
+                        "FFN.PredictBlock: data has to fit to the network layer, Abort!",
+                            "( inputLayer.Length != layersTopic[ 0 ] )" );
+
+            stopWatchPredict.Start();
+            double[][] outputLayers = new double[ inputLayers.Length ][];
+            for ( int start = 0; start < inputLayers.Length; start += window )
+            {   // one tile
+                int block = Math.Min( window, inputLayers.Length - start );
+                Matrix layer = new( block, layersTopic[ 0 ], 0.0 );
+                for ( int pos = 0; pos < block; pos++ )
+                {
+                    double[] inputData = inputLayers[ start + pos ];
+                    if ( normalizeData )
+                        inputData = NormInputArray( inputData );
+                    for ( int node = 0; node < inputData.Length; node++ )
+                        layer.data[ pos, node ] = inputData[ node ];
+
+                }
+                for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
+                {
+                    Matrix next = Matrix.Multiply( weights[ pos ], layer );
+                    // the bias ( 1, nodes ) is repeated for every input of the tile
+                    Matrix bias = new( block, layersTopic[ pos + 1 ], 0.0 );
+                    for ( int row = 0; row < block; row++ )
+                        for ( int node = 0; node < layersTopic[ pos + 1 ]; node++ )
+                            bias.data[ row, node ] = biasT[ pos + 1 ].data[ 0, node ];
+                    next.AddMatrix( bias );
+                    next.ToSigmoid();
+                    layer = next;
+
+                }
+                for ( int pos = 0; pos < block; pos++ )
+                {
+                    double[] outputLayer = new double[ layersTopic[ layersNo - 1 ] ];
+                    for ( int node = 0; node < outputLayer.Length; node++ )
+                        outputLayer[ node ] = layer.data[ pos, node ];
+                    if ( normalizeData )
+                        outputLayer = DeNormOutputArray( outputLayer );
+                    outputLayers[ start + pos ] = outputLayer;
+
+                }
+
+            }   // end: one tile
+            stopWatchPredict.Stop();
+            timePredict = stopWatchPredict.ToString();
+
+            return ( outputLayers );
+
+        }   // end: PredictBlock
 
         /// <summary>
         /// This function makes a 'feed forward predict' 
