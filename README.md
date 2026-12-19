@@ -520,6 +520,17 @@ Measured on an Intel Core i7-14700KF ( 28 threads ) with a NVIDIA GeForce RTX 50
 - With 65536 patterns 'FFN_DX' needs 0.50 ms per 1000 patterns ( 2-40-20-10-1 ) and 4.2 ms ( 10-256-256-3 ). On the CPU one thread needs 6.8 / 157 ms, all 28 threads 1.2 / 14.8 ms.
 - The times vary between runs by up to a factor of 2, because other programs used the same graphics card.
 
+**Update 19.12.2026 ( package 1.7.0 ):** a new 'MatrixILGPU' with the value 0 is set to zero on the GPU instead of uploading a table of zeros from the CPU. Measured with the block test, built from the commit `4944f2e`, runs alternating with package 1.6.5:
+
+| 'FFN_ILGPU', ms per 1000 x | 1.7.0 | 1.6.5 | 1.7.0 |
+|-|-|-|-|
+| 2-40-20-10-1, block 65536 | 1.59 | 2.65 | 1.40 |
+| 10-256-256-3, block 4096 | 8.8 | 14.5 | 9.2 |
+| 10-256-256-3, block 16384 | 13.4 | 28.7 | 14.7 |
+| 10-256-256-3, block 65536 | 15.2 | 32.8 | 16.1 |
+
+The results stay bit-identical to `Predict`, 0 errors. Small blocks and `Predict` of one pattern hardly change. The comparison 'FFN' / 'FFN_ILGPU' / 'FFN_DX' ran again with 0 errors.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -574,5 +585,7 @@ Measured on an Intel Core i7-14700KF ( 28 threads ) with a NVIDIA GeForce RTX 50
 | 18.12.2026 | `347e8e9` | README: the comparison 'FFN_DX' with a third run, built from `275763c` ( 0 errors ) |
 | 18.12.2026 | `197c8e4` | package 1.6.5: 'FFN_DX_Window' and its three menu items |
 | 18.12.2026 | `43f5f3f` | README: 'FFN_DX_Window' measured again, built from `197c8e4` |
-| 19.12.2026 | ( this commit ) | README: 'MatrixDX' and 'FFN_DX' measured on a NVIDIA RTX 5060 Ti, a block of x for all three networks, built from `43f5f3f`; `MatrixFFN-Architektur.md` brought to package 1.6.5 |
+| 19.12.2026 | `8282145` | README: 'MatrixDX' and 'FFN_DX' measured on a NVIDIA RTX 5060 Ti, a block of x for all three networks, built from `43f5f3f`; `MatrixFFN-Architektur.md` brought to package 1.6.5 |
+| 19.12.2026 | `4944f2e` | package 1.7.0: the zero-matrix of 'MatrixILGPU' is set on the GPU instead of uploaded |
+| 19.12.2026 | ( this commit ) | README: package 1.7.0 measured, built from `4944f2e` |
 
