@@ -531,6 +531,19 @@ Measured on an Intel Core i7-14700KF ( 28 threads ) with a NVIDIA GeForce RTX 50
 
 The results stay bit-identical to `Predict`, 0 errors. Small blocks and `Predict` of one pattern hardly change. The comparison 'FFN' / 'FFN_ILGPU' / 'FFN_DX' ran again with 0 errors.
 
+**Update 19.12.2026 ( package 1.7.1 ):** 'FFN_ILGPU' has `PredictBlock( inputs, window = 4096 )`: many inputs at once, tiled into windows, with the same result as `Predict` for every input. Use it for simulations over many inputs ( a whole history of bars ). Measured with the block test, built from the commit `b57ad3a`, calling the function of the package:
+
+| Case | Result |
+|-|-|
+| 700 inputs, windows 1, 7, 256, 699, 700, 701, 4096 | bit-identical to `Predict` ( 700/700 resp. 2100/2100 ), trained and untrained network |
+| counter-check: one input changed | exactly that output changes |
+| no inputs; wrong length; window 0 | empty result; `ArgumentException`; `ArgumentException` |
+| broken copy without the bias | 4 errors ( 0 of 700 bit-identical ), so the test sees the bias |
+| time per 1000 inputs, 10-256-256-3 | `Predict` 694 ms, `PredictBlock` 10.3 ms ( window 4096 ); 'FFN' on 28 threads 16.4 ms |
+| time per 1000 inputs, 2-40-20-10-1 | `Predict` 731 ms, `PredictBlock` 1.4 ms ( window 65536 ); 'FFN' on 28 threads 1.2 ms |
+
+Why an untrained network: training multiplies the bias with the gradient, so after a few epochs it is practically 0 ( down to 1e-217 ). A missing bias then changes nothing, and only the untrained network ( bias -1 to 1, no normalization, inputs / 10 against a saturated sigmoid ) shows it. 'FFN' and 'FFN_DX' have no `PredictBlock` yet.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -587,5 +600,7 @@ The results stay bit-identical to `Predict`, 0 errors. Small blocks and `Predict
 | 18.12.2026 | `43f5f3f` | README: 'FFN_DX_Window' measured again, built from `197c8e4` |
 | 19.12.2026 | `8282145` | README: 'MatrixDX' and 'FFN_DX' measured on a NVIDIA RTX 5060 Ti, a block of x for all three networks, built from `43f5f3f`; `MatrixFFN-Architektur.md` brought to package 1.6.5 |
 | 19.12.2026 | `4944f2e` | package 1.7.0: the zero-matrix of 'MatrixILGPU' is set on the GPU instead of uploaded |
-| 19.12.2026 | ( this commit ) | README: package 1.7.0 measured, built from `4944f2e` |
+| 19.12.2026 | `236d790` | README: package 1.7.0 measured, built from `4944f2e` |
+| 19.12.2026 | `b57ad3a` | package 1.7.1: `PredictBlock` in 'FFN_ILGPU' |
+| 19.12.2026 | ( this commit ) | README: `PredictBlock` measured, built from `b57ad3a`, with a broken copy as counter-check |
 
