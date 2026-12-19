@@ -498,6 +498,28 @@ Measured like the ILGPU windows, the last run built from the commit `197c8e4`: r
 | closing the program during "train" ( 100000 epochs ) | the process ends ( Main left 3.6 s after the start of the task, the process gone before 15 s ) |
 | foreground window before and after | the same |
 
+#### 'MatrixDX' and 'FFN_DX' on a graphics card ( measured 19.12.2026 with package 1.6.5 )
+
+Measured on an Intel Core i7-14700KF ( 28 threads ) with a NVIDIA GeForce RTX 5060 Ti 16 GB, Windows 11, .NET 11, built from the commit `43f5f3f`. The same tests as above, now with "graphics card"; for 'FFN_ILGPU' "Auto" took the RTX ( CUDA ):
+
+| Case | Result |
+|-|-|
+| test of all 'MatrixDX' functions ( 256 cases ) | 256 good, 0 errors; the sigmoid against 'Matrix' 176 of 4018 values different by at most 3 ULP, the same as on WARP |
+| NaN, infinity, -0.0 in all element functions | bit-identical to 'Matrix' except one: the sigmoid of NaN is NaN on both, but with another sign bit ( CPU `7FF8...`, RTX `FFF8...` ) |
+| 20 million elements, `Transpose` 5000 x 4000, `MS_Sum` | bit-identical |
+| `Multiply` with 1.1 million on one side | bit-identical |
+| four threads at the same time on one device | bit-identical to the same chain without threads |
+| a buffer of 270 million `double` ( 2059 MB ) | created, `AddScalar` right at the first and the last value |
+| 200 and 400 matrices without `Dispose( )` | process memory 321 → 352 MB, it does not grow with the number ( the finalizer frees them ) |
+| 'FFN_DX' against 'FFN' and 'FFN_ILGPU', 200 epochs, saving and loading, ten error cases, 10000 times `Train` and `Predict` | 0 errors, the same results as on WARP; memory 371 / 365 / 367 MB |
+| time of 200 epochs `Train` | 2-4-1: 'FFN' 0.02 s, 'FFN_ILGPU' 2.55 s, 'FFN_DX' 6.64 s; 2-10-8-1: 0.02 s, 2.60 s, 6.09 s. One pattern at a time is fastest on the CPU |
+| `Predict` of one pattern | 'FFN' 0.007 ms, 'FFN_ILGPU' 0.9 ms, 'FFN_DX' 2.8 ms ( 2-40-20-10-1 ) |
+
+**Many patterns at once ( a block of x ):** a block of inputs as one matrix ( patterns, nodes ) through the network, built in a test from the public functions of the matrix classes ( the package has no function for it yet ):
+- For 'FFN', 'FFN_ILGPU' and 'FFN_DX' it gives bit-identical results to `Predict` pattern by pattern.
+- With 65536 patterns 'FFN_DX' needs 0.50 ms per 1000 patterns ( 2-40-20-10-1 ) and 4.2 ms ( 10-256-256-3 ). On the CPU one thread needs 6.8 / 157 ms, all 28 threads 1.2 / 14.8 ms.
+- The times vary between runs by up to a factor of 2, because other programs used the same graphics card.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -508,7 +530,7 @@ Measured like the ILGPU windows, the last run built from the commit `197c8e4`: r
 - Synchronize by hand on a graphics card ( package 1.5.9 ): the time, and whether a matrix freed with `Dispose( )` right after its kernel is still read by that kernel. On the CPU accelerator nothing like that happened. **Update 18.12.2026 ( measured with package 1.5.15 ):** on the Intel Arc B570 ten times `Fit`, `Train` and `Dispose` right afterwards ( 2-200-200-1 ): no error, afterwards `ObjectDisposedException`, the process memory did not grow ( about 182 MB ).
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one. **Update 17.12.2026 ( package 1.5.13 ):** 'DataNetILGPU' frees these matrices now ( table "GPU buffers of 'DataNetInit'" ); the test with several windows was not run again. **Update 18.12.2026 ( measured with package 1.5.15 ):** a GPU window beside a CPU window, clicked on the RTX 5060 Ti and on the Arc B570: the titles name the device, both learn during the automatic training, X on the GPU window ends it while the CPU window learns on, no exception, no dialog. On the RTX the GPU memory of the process was 12 MB at the start, 162 MB with both windows and 148 MB afterwards, also after three more windows trained and closed.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
-- 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, a buffer of more than 2 GB, two devices in one program, a lost device ( driver reset ). **Update 18.12.2026 ( package 1.6.4 ):** the same for 'FFN_DX'; it has no window yet. **Update 18.12.2026 ( package 1.6.5 ):** 'FFN_DX_Window' is there; loading Excel data in it was not measured ( the test copy with the file name given exists only for the other two windows ).
+- 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, a buffer of more than 2 GB, two devices in one program, a lost device ( driver reset ). **Update 18.12.2026 ( package 1.6.4 ):** the same for 'FFN_DX'; it has no window yet. **Update 18.12.2026 ( package 1.6.5 ):** 'FFN_DX_Window' is there; loading Excel data in it was not measured ( the test copy with the file name given exists only for the other two windows ). **Update 19.12.2026 ( measured with package 1.6.5 ):** on a NVIDIA RTX 5060 Ti the tests of 'MatrixDX' and 'FFN_DX' ran with 0 errors, a buffer of 2059 MB was created and calculated right, the speed is measured ( table "'MatrixDX' and 'FFN_DX' on a graphics card" ). Still not measured: buffers larger than 2059 MB, the Intel Arc, two devices in one program, a lost device, the 'FFN_DX_Window' on a graphics card and loading Excel data in it.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
 #### Test history
@@ -551,5 +573,6 @@ Measured like the ILGPU windows, the last run built from the commit `197c8e4`: r
 | 18.12.2026 | `275763c` | package 1.6.4: 'FFN_DX' and 'DataNetDX', the twins of 'FFN_ILGPU' and 'DataNetILGPU' on 'MatrixDX'; README: the matrix classes as a mathematical library of their own |
 | 18.12.2026 | `347e8e9` | README: the comparison 'FFN_DX' with a third run, built from `275763c` ( 0 errors ) |
 | 18.12.2026 | `197c8e4` | package 1.6.5: 'FFN_DX_Window' and its three menu items |
-| 18.12.2026 | ( this commit ) | README: 'FFN_DX_Window' measured again, built from `197c8e4` |
+| 18.12.2026 | `43f5f3f` | README: 'FFN_DX_Window' measured again, built from `197c8e4` |
+| 19.12.2026 | ( this commit ) | README: 'MatrixDX' and 'FFN_DX' measured on a NVIDIA RTX 5060 Ti, a block of x for all three networks, built from `43f5f3f`; `MatrixFFN-Architektur.md` brought to package 1.6.5 |
 

@@ -4,6 +4,8 @@
 > `FFN` 1.0.20 (07.10.24), `FFN_ILGPU` 1.0.9 (05.10.24), `FFN_Window` 1.0.17 (11.10.24),
 > `Matrix` 1.1.9, `DataNet` 1.0.12, `Pattern` 1.0.11.
 > Nicht im Detail gelesen: `MatrixILGPU.cs`, `DataNetILGPU.cs`, `CanvasChart.cs`, `CanvasTopic.cs`, `StopWatch.cs` (siehe Abschnitt 12).
+>
+> **Update 19.12.26:** Abschnitte 1–13 beschreiben den Stand von Oktober 2024 und bleiben so stehen. Den Stand von Paket 1.6.5 (`43f5f3f`) mit drei Matrix-Klassen, drei Netzen, drei Fenstern und dem Zustand jedes Befunds beschreibt **Abschnitt 14**.
 
 ---
 
@@ -317,3 +319,66 @@ Gefunden beim Lesen des Codes, nicht durch Ausführen. Zeilennummern beziehen si
 3. **M1/M2**, damit gespeicherte Netze nach dem Laden genauso weiterlernen.
 4. Die gleichen Korrekturen in **`FFN_ILGPU`** übernehmen, plus **H4/H5**.
 5. Längerfristig: die gemeinsame Logik von `FFN` und `FFN_ILGPU` über ein Interface oder eine Basisklasse mit austauschbarem Matrix-Backend zusammenführen, damit Korrekturen nicht doppelt gemacht werden müssen.
+
+---
+
+## 14. Update 19.12.26: Stand von Paket 1.6.5
+
+> Gelesen am Code von `43f5f3f` (18.12.26), gebaut als Release `1.6.5+43f5f3f` (0 Warnungen, 0 Fehler) und auf I7_HOME_25 (RTX 5060 Ti) gemessen. Messungen mit Zahlen: Journal `Claude-VS2026/MatrixFFN/Messungen/I7_191226/LIESMICH.md`. Abschnitte 1–13 bleiben als Stand von Oktober 2024 stehen.
+
+### 14.1 Überblick heute
+
+Die **Matrix-Klassen sind die Grundlage**, die Netze sind ein Anwendungsbeispiel darauf. Jede Matrix-Klasse gibt es dreimal, mit derselben API in den drei Formen aus Abschnitt 3:
+
+| Ebene | CPU | ILGPU | DirectX 12 |
+|---|---|---|---|
+| Matrix | `Matrix` 1.3.1 | `MatrixILGPU` 1.4.1 | `MatrixDX` 0.1.1 (HLSL in `MatrixDX.hlsl`, beim Bau mit dxc nach DXIL übersetzt) |
+| Gerät | – | `DeviceChoice_ILGPU` (Auto, GPU, CPU) | `DeviceChoice_DX` (Auto, GPU, CPU = WARP), `AcceleratorDX` |
+| Normalisierung | `DataNet` 1.2.0, `Pattern` 1.1.0 | `DataNetILGPU` 1.4.0 | `DataNetDX` 0.1 |
+| Netz | `FFN` 1.5.0 | `FFN_ILGPU` 1.5.0 | `FFN_DX` 0.1 |
+| Fenster | `FFN_Window` 1.4.0 | `FFN_ILGPU_Window` 0.4.0 | `FFN_DX_Window` 0.1 |
+
+Dazu `Double_ILGPU`, `Integer_ILGPU`, `String_ILGPU` (je 0.2.0: Einzelwerte mit CPU- und GPU-Seite), `MainWindow` (Auswahl der drei Fenster), `ParableDemo` (Beispiel ohne Oberfläche), `CanvasChart`, `CanvasTopic`, `CanvasWindow` 1.1.0, `StopWatch` 1.1.0, `Message` 0.3.0.
+
+- **Excel** kommt über das Paket **DbaseFrame 1.1.13**, nicht mehr über NPOIwrap (`FFN.ReadExcelData`, `LoadDataFromExcel` gibt `bool` zurück).
+- **`MatIl.cs`** ist seit 17.12.26 die Textdatei `MatIl.cs.md` und wird nicht gebaut (N6).
+- **ILGPU:** Kontext, Gerät und Beschleuniger sind statisch für alle Instanzen gemeinsam (seit 15.12.26). Der Satz in Abschnitt 11, jede Operation kopiere das Ergebnis zurück auf die CPU, gilt für die Funktionen mit Ziel nicht mehr: Die Werte bleiben auf der GPU, bis `SynchronizeCPU` sie holt.
+- **DirectX:** Die Sigmoide rechnet mit einer eigenen Exponentialfunktion (`ExpDouble`), `MatrixILGPU` mit `Math.Exp`. Gegen `Matrix` weichen deshalb 176 von 4018 Werten um höchstens 3 ULP ab, auf WARP und RTX gleich.
+
+### 14.2 Zustand der Befunde aus Abschnitt 12
+
+| # | Zustand 19.12.26 | Beleg |
+|---|---|---|
+| H1 | behoben (`netLayers[ 0 ]` in `Train_LocalData`) | Runde 15.12.26 |
+| H2 | **bleibt, gewollt**: der Bias wird multipliziert (Entscheidung des Autors, keine Änderung vorgesehen) | Vorgabe 27.11.26 |
+| H3 | behoben (Schleife über `inputArrayField.Length`) | Runde 15.12.26 |
+| H4, H5 | behoben in `FFN_ILGPU`, `FFN_DX` übernimmt den Stand | Runde 15.12.26 |
+| H6 | behoben (Automatik startet, Stopp, Sperren während des Laufs) | `FFN_Window` 1.1.9, 15.12.26 |
+| M1 | behoben (`ReadDouble`) | `FFN.cs` Z. 529 |
+| M2 | behoben: `learnRateTprev` und `weightsLearnrates` werden mitgespeichert; alte `.network`-Dateien laden dadurch nicht mehr | Runde 15.12.26 |
+| M3 | behoben: der Trainings-Thread ruft `ForwardUiPredictNow( )` | `FFN_Window.xaml.cs` Z. 476/484 |
+| M4 | behoben (Eingabefelder stürzen nicht mehr ab) | `FFN_Window` 1.1.9 |
+| M5 | behoben: `SetLearningRate` skaliert `learnRateTprev` und weist 0, negativ, NaN ab | `FFN.cs` Z. 1160 |
+| M6 | behoben: konstantes Feature gibt eine klare Ausnahme; die Suche über alle Paare bleibt (Form des Autors) | `DataNet` |
+| N1 | behoben: `SaveData` schreibt `<Netz>.tmp` mit `File.Create` und ersetzt erst danach | `FFN.cs` Z. 426 |
+| N2 | behoben: `MS_Sum` liefert die Wurzel, Form `out double` | `Matrix.cs` Z. 887–933 |
+| N3 | offen: Excel im Fenster fest mit `useHeaders: false, 2, 1` | `FFN_Window.xaml.cs` Z. 786 |
+| N4 | offen: `Predict` legt je Aufruf neue Matrizen an (gemessen 19.12.26: je Muster `FFN_ILGPU` 0,87 ms, `FFN_DX` 2,8 ms gegen 0,007 ms auf der CPU, Netz 2-40-20-10-1) | Messordner, BlockTest |
+| N5 | offen: „medium error / epochs“ teilt ein zweites Mal | `FFN.cs` Z. 1027, 1102 |
+| N6 | erledigt (`MatIl.cs.md`) | 17.12.26 |
+| N7 | offen: keine Formatkennung in der Netzdatei | `FFN.cs` Z. 421 |
+
+### 14.3 Neu gefunden am 19.12.26 (nur gelesen bzw. gemessen, nichts geändert)
+
+| # | Ort | Beobachtung |
+|---|---|---|
+| A1 | `MatrixILGPU( acc, x, y, 0.0 )` | lädt auch eine reine Nullmatrix ganz von der CPU hoch (`CopyFromCPU`); `MatrixDX` tut das bei 0 nicht. Gemessen in einer Kopie mit `MemSetToZero` bei 0: Block von x ab 16384 Mustern etwa zwei- bis dreimal schneller, Ergebnis bitgleich (Messordner, Gegenprobe in vier abwechselnden Läufen) |
+| A2 | jeder Konstruktor von `MatrixILGPU` | fordert alle Kernel neu an (`LoadAutoGroupedStreamKernel`, aus dem Cache des gemeinsamen Beschleunigers) |
+| A3 | `MatrixILGPU` | die Kernel-Funktionen (`…_Kernel`) sind `public` und stehen damit in der API des Pakets |
+| A4 | Feldname | `FFN.normalizeData`, aber `FFN_ILGPU`/`FFN_DX.normaliseData` |
+| A5 | Repo | `_site/` und `api/` (docfx) sind vom Stand vor DX und `FFN_ILGPU_Window`; `MatrixFFN.csproj.user` und `FolderProfile.pubxml.user` sind versioniert |
+| A6 | `FFN.SaveData` | speichert nichts, solange `epochsNumber == 0` (ungelerntes Netz), ohne Meldung |
+
+### 14.4 Block von x
+
+Ein Block von x (viele Eingaben als eine Matrix `( Muster, Knoten )` durch das Netz) gibt für alle drei Netze **bitgleich** dasselbe wie `Predict` je Muster, gemessen am 19.12.26 mit einem Nachbau über die öffentliche Matrix-API (ohne Änderung am Paket). Im Paket gibt es dafür noch keine Funktion; der Entwurf `PredictBlock` vom 30.11.26 (`657b8c5`) liegt nur im Zweig `sicherung-vor-reset-011226`. Zahlen und Entscheidungsvorlage: Messordner.
