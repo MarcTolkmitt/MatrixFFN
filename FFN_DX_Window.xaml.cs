@@ -45,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 18.12.26 ( from 'FFN_ILGPU_Window' 0.4.0 )
-        /// last edit: 18.12.26
+        /// last edit: 19.12.26
         /// </summary>
-        public Version version = new("0.1");
+        public Version version = new("0.2.0");
         /// <summary>
         /// local FFN_DX
         /// </summary>
@@ -132,6 +132,10 @@ namespace MatrixFFN
         /// storage from UI for threads: epochs count
         /// </summary>
         int textBoxInputEpochs;
+        /// <summary>
+        /// storage from UI for threads: block size, 1 = 'Fit' ( 19.12.26 )
+        /// </summary>
+        int textBoxInputBlock;
         /// <summary>
         /// storage from UI for threads: output node number
         /// </summary>
@@ -317,6 +321,7 @@ namespace MatrixFFN
         public void DisableUiTrainPred()
         {
             _textBoxInputEpochs.IsEnabled = false;
+            _textBoxInputBlock.IsEnabled = false;
             _buttonTrain.IsEnabled = false;
             _buttonAutomatikTraining.IsEnabled = false;
             _buttonAutomatikTrainingStop.IsEnabled = false;
@@ -331,6 +336,7 @@ namespace MatrixFFN
         public void EnableUiTrainPred( )
         {
             _textBoxInputEpochs.IsEnabled = true;
+            _textBoxInputBlock.IsEnabled = true;
             _buttonTrain.IsEnabled = true;
             if ( network.epochsNumber > 0 )
                 _buttonAutomatikTraining.IsEnabled = true;
@@ -505,11 +511,16 @@ namespace MatrixFFN
                 int datasetChoice = GetStatusDatasetCheck();
                 
                 // intern example's dataset is always there from here on
-                if ( datasetChoice == 1 )
+                if ( ( datasetChoice == 1 ) && ( textBoxInputBlock == 1 ) )
                     network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
+                if ( ( datasetChoice == 1 ) && ( textBoxInputBlock > 1 ) )
+                    network.FitBlock( inputArrayField, outputArrayField, textBoxInputEpochs, textBoxInputBlock );
                 // loading the old network is not destroying the local data
-                if ( datasetChoice == 2 )
+                if ( ( datasetChoice == 2 ) && ( textBoxInputBlock == 1 ) )
                     network.Fit_LocalData( textBoxInputEpochs );
+                if ( ( datasetChoice == 2 ) && ( textBoxInputBlock > 1 ) )
+                    network.FitBlock( network.localInputArrayField, network.localOutputArrayField,
+                        textBoxInputEpochs, textBoxInputBlock );
                 epochsTotal += textBoxInputEpochs;
                 if ( !isAutomatic )
                 {   // stop was pressed: the interrupted generation is dropped
@@ -1144,10 +1155,16 @@ namespace MatrixFFN
                     {
                         ForwardUiStatusCheckStart( $"Train for {textBoxInputEpochs} epochs: start..." );
                         string fitText = "";
-                        if ( datasetChoice == 1 )
+                        if ( ( datasetChoice == 1 ) && ( textBoxInputBlock == 1 ) )
                             fitText = network.Fit( inputArrayField, outputArrayField, textBoxInputEpochs );
-                        if ( datasetChoice == 2 )
+                        if ( ( datasetChoice == 1 ) && ( textBoxInputBlock > 1 ) )
+                            fitText = network.FitBlock( inputArrayField, outputArrayField,
+                                textBoxInputEpochs, textBoxInputBlock );
+                        if ( ( datasetChoice == 2 ) && ( textBoxInputBlock == 1 ) )
                             fitText = network.Fit_LocalData( textBoxInputEpochs );
+                        if ( ( datasetChoice == 2 ) && ( textBoxInputBlock > 1 ) )
+                            fitText = network.FitBlock( network.localInputArrayField, network.localOutputArrayField,
+                                textBoxInputEpochs, textBoxInputBlock );
                         epochsTotal += textBoxInputEpochs;
                         network.SaveData( network.fileName );
                         ForwardUiShowText( fitText );
@@ -1303,6 +1320,20 @@ namespace MatrixFFN
         }   // end: _TextBoxInputEpochs_TextChanged
 
         /// <summary>
+        /// Event handler: _TextBoxInputBlock_TextChanged
+        /// <para>block size for 'FitBlock', 1 is 'Fit' ( 19.12.26 )</para>
+        /// </summary>
+        /// <param name="sender"></param>
+        /// <param name="e"></param>
+        private void _TextBoxInputBlock_TextChanged( object sender, TextChangedEventArgs e )
+        {
+            // while typing the field can be empty: the last valid number stays
+            if ( int.TryParse( _textBoxInputBlock.Text, out int block ) && ( block > 0 ) )
+                textBoxInputBlock = block;
+
+        }   // end: _TextBoxInputBlock_TextChanged
+
+        /// <summary>
         /// Event handler: Window_Loaded
         /// <para>Used to reflect the data for the coming worker
         /// thread. Later the 'changed'-event will do this.</para>
@@ -1317,6 +1348,7 @@ namespace MatrixFFN
             textBoxShowIn = int.Parse( _textBoxShowIn.Text );
             textBoxShowOut = int.Parse(_textBoxShowOut.Text );
             textBoxInputEpochs = int.Parse( _textBoxInputEpochs.Text ) ;
+            textBoxInputBlock = int.Parse( _textBoxInputBlock.Text );
 
         }   // end: Window_Loaded
 

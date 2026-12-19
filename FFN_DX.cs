@@ -41,7 +41,7 @@ namespace MatrixFFN
         /// created on: 18.12.26 ( from 'FFN_ILGPU' 1.5.0 )
         /// last edit: 19.12.26
         /// </summary>
-        public Version version = new("0.2.1");
+        public Version version = new("0.2.2");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -918,6 +918,7 @@ namespace MatrixFFN
                         "\r\n|| ( outputLayer.Length != layersTopic[ layersNo -1 ] ) )" );
 
             stopWatchTrain.Start();
+            biasOnCpu = false;      // 'Train' changes the GPU-side of the bias ( 19.12.26 )
             double[] inputData = (double[])inputLayer;
             double[] outputData = (double[])outputLayer;
             if ( normaliseData )
@@ -1000,6 +1001,7 @@ namespace MatrixFFN
                         "\r\n|| ( localOutputArrayField[ sampleN ].Length != layersTopic[ layersNo -1 ] ) )" );
 
             stopWatchTrain.Start();
+            biasOnCpu = false;      // 'Train_LocalData' changes the GPU-side of the bias ( 19.12.26 )
 
             // forward the data into the input layer
             if ( !netLayers0IsLocal )
@@ -1149,7 +1151,7 @@ namespace MatrixFFN
 
         /// <summary>
         /// The working matrices of 'TrainBlock' for one block size ( every layer ).
-        /// <para>version 0.1, created on: 19.12.26</para>
+        /// <para>version 0.1.1, created on: 19.12.26 ( 0.1.1: 'ratesUploaded' )</para>
         /// </summary>
         sealed class BlockBuffer
         {
@@ -1170,6 +1172,9 @@ namespace MatrixFFN
             /// <summary>target ( block, nodes of the output layer )</summary>
             public MatrixDX target = null!;
 
+            /// <summary>the rows of the learn rates are on the GPU ( forgotten by 'DataNetInit' and 'SetLearningRate' )</summary>
+            public bool ratesUploaded;
+
         }   // end: class BlockBuffer
 
         /// <summary>
@@ -1177,6 +1182,23 @@ namespace MatrixFFN
         /// ( the last block of an epoch is often smaller ).
         /// </summary>
         readonly Dictionary<int, BlockBuffer> blockBuffers = new( );
+
+        /// <summary>
+        /// The CPU-side of 'biasT' is the newest: after the bias step of a block ( count &gt; 1 )
+        /// 'TrainBlock' takes the bias rows from it without a download ( 19.12.26 ).
+        /// 'Train', 'Train_LocalData' and a block of 1 change the GPU-side and clear it.
+        /// </summary>
+        bool biasOnCpu = false;
+
+        /// <summary>
+        /// The learn rates changed: every block size uploads its rows again.
+        /// </summary>
+        void ForgetBlockRates( )
+        {
+            foreach ( BlockBuffer buffer in blockBuffers.Values )
+                buffer.ratesUploaded = false;
+
+        }   // end: ForgetBlockRates
 
         /// <summary>
         /// Delivers the buffers for a block size, they are created on the first use.
@@ -1233,6 +1255,7 @@ namespace MatrixFFN
 
             }   // end: every block size
             blockBuffers.Clear( );
+            biasOnCpu = false;
 
         }   // end: FreeBlockBuffers
 
@@ -1242,9 +1265,11 @@ namespace MatrixFFN
         /// </summary>
         /// <param name="row">source ( 1, nodes ), its GPU-side counts</param>
         /// <param name="target">target ( block, nodes )</param>
-        static void RepeatRow( MatrixDX row, MatrixDX target )
+        /// <param name="rowOnCpu">the CPU-side of the row is the newest: no download</param>
+        static void RepeatRow( MatrixDX row, MatrixDX target, bool rowOnCpu = false )
         {
-            row.SynchronizeCPU( );
+            if ( !rowOnCpu )
+                row.SynchronizeCPU( );
             for ( int pos = 0; pos < target.sizeX; pos++ )
                 for ( int node = 0; node < target.sizeY; node++ )
                     target.data[ pos, node ] = row.data[ 0, node ];
@@ -1299,18 +1324,23 @@ namespace MatrixFFN
             buffer.target.SynchronizeGPU( );
             MatrixDX.Transpose( buffer.layers[ 0 ], buffer.layersT[ 0 ] );
             // the learn rates can be changed by 'DataNetInit' and 'SetLearningRate'
-            for ( int pos = 1; pos < layersNo; pos++ )
-            {
-                RepeatRow( learnRateT[ pos ], buffer.rate[ pos ] );
-                if ( normaliseData )
-                    RepeatRow( learnRateTprev[ pos ], buffer.ratePrev[ pos ] );
+            if ( !buffer.ratesUploaded )
+            {   // only after a change of the learn rates ( 19.12.26 )
+                for ( int pos = 1; pos < layersNo; pos++ )
+                {
+                    RepeatRow( learnRateT[ pos ], buffer.rate[ pos ] );
+                    if ( normaliseData )
+                        RepeatRow( learnRateTprev[ pos ], buffer.ratePrev[ pos ] );
 
-            }
+                }
+                buffer.ratesUploaded = true;
+
+            }   // end: only after a change of the learn rates
             // the forward step for all patterns at once
             for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
             {
                 MatrixDX.Multiply( weights[ pos ], buffer.layers[ pos ], buffer.layers[ pos + 1 ] );
-                RepeatRow( biasT[ pos + 1 ], buffer.bias[ pos + 1 ] );
+                RepeatRow( biasT[ pos + 1 ], buffer.bias[ pos + 1 ], biasOnCpu );
                 buffer.layers[ pos + 1 ].AddMatrix( buffer.bias[ pos + 1 ] );
                 buffer.layers[ pos + 1 ].ToSigmoid();
                 MatrixDX.Transpose( buffer.layers[ pos + 1 ], buffer.layersT[ pos + 1 ] );
@@ -1343,7 +1373,8 @@ namespace MatrixFFN
                 else
                 {   // the bias is multiplied with the mean of its gradient over the block
                     buffer.gradient[ pos ].SynchronizeCPU( );
-                    biasT[ pos ].SynchronizeCPU( );
+                    if ( !biasOnCpu )   // else its CPU-side is the newest already
+                        biasT[ pos ].SynchronizeCPU( );
                     for ( int node = 0; node < layersTopic[ pos ]; node++ )
                     {
                         double gradient = 0;
@@ -1357,6 +1388,7 @@ namespace MatrixFFN
                 }   // end: the bias is multiplied with the mean of its gradient over the block
 
             }
+            biasOnCpu = ( count > 1 );      // after the bias step of a block its CPU-side is the newest
             // the error value of every pattern like 'MS_Sum' in 'Train'
             buffer.error[ layersNo - 1 ].SynchronizeCPU( );
             double errorBlock = 0;
@@ -1568,6 +1600,7 @@ namespace MatrixFFN
                     MatrixDX.Multiply( weightsLearnrates[ pos ], learnRateT[ pos ] );
 
             }
+            ForgetBlockRates( );        // the rows of 'TrainBlock' have to be uploaded again ( 19.12.26 )
 
         }   // end: DataNetInit
 
@@ -1625,6 +1658,7 @@ namespace MatrixFFN
                 adaptLernRate = true;
 
             }
+            ForgetBlockRates( );        // the rows of 'TrainBlock' have to be uploaded again ( 19.12.26 )
 
         }   // end: SetLearningRate
 
