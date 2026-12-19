@@ -715,6 +715,38 @@ The same picture as with 1.7.3: with the same number of learning steps a block l
 
 The charts are drawn with PowerPoint from the numbers of these tables.
 
+#### Chain equations ( package 1.7.4, 19.12.2026 )
+
+Data sets of the chain equation f( x ) = m0·x^0 + m1·x^1 + ... + mn·x^n, 21 rows x = -10 ... 10, inputs ( x, x ), one output, as Excel files without header: x^2 to x^6, the chain with all m = 1 ( degree 2 to 14, largest value 1.1e14 ) and the chain with m_k = 10^( n - k ) ( every term reaches the same size at the border, degree 3 to 14, largest value 1.5e15 ). Measured with a test that calls the functions of the package built from `0844b2c`:
+
+| Case | Result |
+|-|-|
+| loading each of the 22 files with `LoadDataFromExcel( file, 0, false, 2, 1 )` against the formula | all 22 equal; counter-check against the formula with the other m: unequal; no Excel process left |
+| 'FFN_ILGPU' and 'FFN_DX' against 'FFN' from the same network file ( 2-40-20-10-1, normalized ), `FitBlock` with block 1 and 21, the same random order, 200 epochs, all 22 data sets | 88 of 88 good: weights and bias equal to at most 3.3e-15 relative, `Predict` to at most 1.2e-13, the same error sums |
+
+**Learning** ( 'FFN', normalized, 16 start networks per case, `Fit` 6000 epochs against `FitBlock` with block 4 and 21 at the same number of learning steps; "learned" = mean error below 0.27 times the error of an output that is always the mean ):
+
+| Data | 2-40-20-10-1: `Fit` / block 4 / block 21 | degree - 1 hidden layers of 21: `Fit` / block 4 / block 21 |
+|-|-|-|
+| x^2 | 14 / 15 / 16 | 0 / 0 / 0 |
+| x^3 | 12 / 12 / 12 | 0 / 0 / 0 |
+| x^4 | 11 / 15 / 15 | 12 / 15 / 16 |
+| x^5 | 2 / 2 / 3 | 11 / 2 / 0 |
+| x^6 | 8 / 12 / 13 | 3 / 9 / 11 |
+| chain 2 | 3 / 5 / 8 | 0 / 0 / 0 |
+| chain 3 | 13 / 13 / 12 | 0 / 0 / 0 |
+| chain 4 | 8 / 11 / 15 | 4 / 4 / 11 |
+| chain 5 | 2 / 2 / 2 | 7 / 3 / 1 |
+| chain 6 | 7 / 10 / 12 | 4 / 5 / 14 |
+| chain 8 / 10 / 12 / 14 | 11 / 11 / 12, 13 / 13 / 15, 6 / 9 / 9, 3 / 11 / 10 | |
+| equal chain 3 | 16 / 16 / 16 | 16 / 16 / 16 |
+| equal chain 4 | 15 / 16 / 15 | 11 / 13 / 1 |
+| equal chain 5 | 16 / 16 / 16 | 16 / 16 / 16 |
+| equal chain 6 | 15 / 16 / 15 | 6 / 14 / 16 |
+| equal chain 8 / 10 / 12 / 14 | 16 / 16 / 15, 15 / 15 / 15, 16 / 15 / 13, 13 / 13 / 10 | |
+
+What the numbers show: the three networks calculate these data sets equally, also with values up to 1.5e15 ( the normalization brings them into the range of the sigmoid ). The chain with equal terms is learned by nearly every network; with m = 1 the steep border dominates, and degree 5 is hard for the fixed network ( 2 of 16 ). Blocks at the same number of learning steps learn about as well as `Fit`, often more networks ( chain 4: 8 against 15, chain 14: 3 against 11 ); exceptions are in the deep networks ( x^5: 11 against 0, chain 5: 7 against 1, equal chain 4: 11 against 1 ). A network with only one or two hidden layers of 21 does not learn x^2, x^3 and the chains 2 and 3 in 6000 epochs ( 0 of 16 ): with one layer the error stays that of the mean output ( 1.0 times ), with two layers at about half of it. One run each, 16 start networks: differences of 2 or 3 networks are within chance.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -781,5 +813,6 @@ The charts are drawn with PowerPoint from the numbers of these tables.
 | 19.12.2026 | `c136d30` | package 1.7.3: `FitBlock` and `TrainBlock` in all three networks ( live or batch learning ) |
 | 19.12.2026 | `24044a0` | README: `FitBlock` measured, built from `c136d30`, with eleven broken copies; block sizes for speed and learning quality |
 | 19.12.2026 | `32141b5` | package 1.7.4: rates uploaded once, bias not downloaded again when current ( 'FFN_ILGPU', 'FFN_DX' ); block size field in the three windows |
-| 19.12.2026 | ( this commit ) | README: package 1.7.4 measured, built from `32141b5`, with four broken copies; all block sizes, charts drawn with PowerPoint |
+| 19.12.2026 | `0844b2c` | README: package 1.7.4 measured, built from `32141b5`, with four broken copies; all block sizes, charts drawn with PowerPoint |
+| 19.12.2026 | ( this commit ) | README: chain equations ( 22 Excel data sets ) loaded and learned with package 1.7.4, built from `0844b2c`; all three networks equal |
 
