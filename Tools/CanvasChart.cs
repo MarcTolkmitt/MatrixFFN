@@ -56,14 +56,16 @@ namespace MatrixFFN.Tools
     /// shown dataset to the last elements.</para>
     /// <para>You can open a bigger window with the charts data. ( 'CanvasWindow' )</para>
     /// <para>Chart is painted onto a given 'Canvas'.</para>
+    /// <para>20.12.26: more views for more than one input, chosen with the right mouse
+    /// button ( 'CanvasChartViews.cs', 'DataSetNetwork' ).</para>
     /// </summary>
-    public class CanvasChart : CanvasWindow
+    public partial class CanvasChart : CanvasWindow
     {
         /// <summary>
         /// <para>created on: 08.07.2023</para>
-        /// <para>last edit: 18.12.26</para>
+        /// <para>last edit: 20.12.26</para>
         /// </summary>
-        public new Version version = new("1.1.0");
+        public new Version version = new("1.2.0");
         Canvas drawArea;    
         double xSize;
         double ySize;
@@ -143,6 +145,7 @@ namespace MatrixFFN.Tools
             colorsLines = new Brush[ 4 ] { Brushes.Magenta, Brushes.DarkGreen, 
                     Brushes.Black, Brushes.Gray };
             colorsCircles = new Brush[ 2 ] { Brushes.Blue, Brushes.Orange };
+            InitKindMenu( );    // the views with the right mouse button ( 20.12.26 )
             ShowChart();
 
         }   // end: CanvasChart ( constructor )
@@ -166,6 +169,9 @@ namespace MatrixFFN.Tools
         {
             dataX.Clear();
             dataY.Clear();
+            netInputs = null;   // the views need new patterns ( 'DataSetNetwork', 20.12.26 )
+            netTargets = null;
+            netPredict = null;
             titleText = "empty dataset";
             Title = titleText;
 
@@ -209,6 +215,13 @@ namespace MatrixFFN.Tools
         /// </summary>
         public void ShowChart()
         {
+            if ( ShowKind( drawArea, false ) )
+            {   // one of the views for more inputs ( 20.12.26 )
+                if ( IsVisible )
+                    ShowWindow( );
+                return;
+
+            }   // end: one of the views
             // the relative distances
             xStart = drawArea.Width / 20;
             yStart = drawArea.Height / 10;
@@ -546,7 +559,15 @@ namespace MatrixFFN.Tools
         {
             double xFsize = _canvasWindowCanvas.Width;
             double yFsize = _canvasWindowCanvas.Height;
-            
+            if ( ( chartKind != ChartKind.Curve ) && ( netPredict != null ) )
+            {   // one of the views for more inputs ( 20.12.26 )
+                Title = titleText;
+                Show( );
+                ShowKind( _canvasWindowCanvas, true );
+                return;
+
+            }   // end: one of the views
+
             // the relative distances
             xDAstart = xFsize / 20;
             yDAstart = yFsize / 10;

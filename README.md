@@ -124,6 +124,10 @@ There is a demo program for the whole project.
 
 **Update 19.12.2026 ( package 1.7.4 ):** the three network windows have a field "block size ( 1 = Fit )" under the training buttons. With 1 they learn with `Fit` like before, with a larger number with `FitBlock` in blocks of that size ( "train" and the automatic training ). The field starts with the block size measured as fastest for the network: 64 in the 'FFN_Window', 1024 in the 'FFN_ILGPU_Window', 4096 in the 'FFN_DX_Window' ( appendix, "Learning in blocks faster" ). Remember that a block is one learning step: for the same result it needs more epochs.
 
+**Update 20.12.2026 ( package 1.8.1 ):** the field is now a list that can also be typed into: 1, 8, 16, 32 and the fastest block size of the network ( 64, 1024 or 4096 ). It starts with **1** ( `Fit` ): the demo data has only 21 patterns, a larger block makes fewer learning steps per epoch, and the demo would show nearly nothing learned ( appendix, "The block size list in the windows" ). The tooltip names the fastest size. Opening a network window does not take the focus any more: its three zoom windows were shown once when created and became the active window for a moment.
+
+**Update 20.12.2026 ( package 1.8.2 ):** the right mouse button on the value chart of the 'FFN_Window' chooses how the network is shown: the curve like before, target to prediction, a slice, a heat map or a 3D surface over two inputs, a matrix of all input pairs, parallel coordinates. In the zoom window sliders set the inputs that are not on an axle. So a network with more than one input can be looked at as a whole ( appendix, "The views of the value chart" ). The other two windows follow later.
+
 ### <u>4. FFN_DX</u>
 
 **Update 18.12.2026 ( package 1.6.2 ):** the first step is done: **'MatrixDX'**, the twin of 'Matrix' on DirectX 12 ( compute shaders of Direct3D 12 ). 'FFN_DX' itself is not written yet.
@@ -201,7 +205,8 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
 
 | File | Class | What it does |
 |-|-|-|
-| `CanvasChart.cs` | 'CanvasChart' 1.1.0 | up to two lines of data, scaled into a given 'Canvas'; points can stay unconnected, the view can be cut to the last values |
+| `CanvasChart.cs` | 'CanvasChart' 1.2.0 | up to two lines of data, scaled into a given 'Canvas'; points can stay unconnected, the view can be cut to the last values |
+| `CanvasChartViews.cs` | 'CanvasChart' ( part ) 0.1 | the views for more inputs, chosen with the right mouse button: target to prediction, slice, heat map, 3D surface, matrix of input pairs, parallel coordinates ( appendix, "The views of the value chart" ) |
 | `CanvasTopic.cs` | 'CanvasTopic' 1.2.0 | draws the structure of the network ( layers and connections ) into a given 'Canvas' |
 | `CanvasWindow.xaml` | 'CanvasWindow' 1.1.0 | a bigger window for both diagrams |
 | `StopWatch.cs` | 'StopWatch' 1.1.0 | wrapper of 'Stopwatch' with formatted output |
@@ -682,7 +687,7 @@ The broken copies were made from the same code before its version numbers were s
 
 ![FFN_ILGPU before and after the fix](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/ffn-ilgpu-1.7.3-1.7.4.png)
 
-**Which block size.** Fastest on this computer: 'FFN' from 64 patterns on ( more brings little, the large network gets slower from 4096 ), 'FFN_ILGPU' from 1024 to 4096, 'FFN_DX' from 4096 to 16384. The windows start with 64, 1024 and 4096. On another computer measure again with the test; a block is one learning step, so a larger block needs more epochs ( next table ).
+**Which block size.** Fastest on this computer: 'FFN' from 64 patterns on ( more brings little, the large network gets slower from 4096 ), 'FFN_ILGPU' from 1024 to 4096, 'FFN_DX' from 4096 to 16384. The windows start with 64, 1024 and 4096. On another computer measure again with the test; a block is one learning step, so a larger block needs more epochs ( next table ). **Update 20.12.2026 ( package 1.8.1 ):** the windows start with 1 and offer these sizes in a list ( "The block size list in the windows" ).
 
 **Learning quality** with package 1.7.4 ( 'FFN', normalized, mean absolute error divided by the range of the outputs, 4 start networks: median ( best - worst ); run 1 and run 2 with other start networks ):
 
@@ -747,6 +752,91 @@ Data sets of the chain equation f( x ) = m0·x^0 + m1·x^1 + ... + mn·x^n, 21 r
 
 What the numbers show: the three networks calculate these data sets equally, also with values up to 1.5e15 ( the normalization brings them into the range of the sigmoid ). The chain with equal terms is learned by nearly every network; with m = 1 the steep border dominates, and degree 5 is hard for the fixed network ( 2 of 16 ). Blocks at the same number of learning steps learn about as well as `Fit`, often more networks ( chain 4: 8 against 15, chain 14: 3 against 11 ); exceptions are in the deep networks ( x^5: 11 against 0, chain 5: 7 against 1, equal chain 4: 11 against 1 ). A network with only one or two hidden layers of 21 does not learn x^2, x^3 and the chains 2 and 3 in 6000 epochs ( 0 of 16 ): with one layer the error stays that of the mean output ( 1.0 times ), with two layers at about half of it. One run each, 16 start networks: differences of 2 or 3 networks are within chance.
 
+**Between the integers** ( 20.12.2026, package 1.8.0, the same calculation as 1.7.4 ): learned at the 21 integers x = -10 ... 10 like above ( `Fit` 6000 epochs and block 4 at the same number of steps, 16 start networks ), then checked at the 180 points between them, x = -9.9, -9.8 ... 9.9 without the integers, against the formula. G = mean error at the integers, Z = between them, border = between them with |x| > 9, all divided by the error of the mean output; median of the 16 networks:
+
+| Data | network | way | learned at integers / between / both | G | Z | border |
+|-|-|-|-|-|-|-|
+| x^2 | 2-40-20-10-1 | `Fit` | 15 / 15 / 15 | 0.119 | 0.104 | 0.094 |
+| x^3 | 2-40-20-10-1 | `Fit` | 11 / 11 / 11 | 0.208 | 0.194 | 0.263 |
+| x^4 | 2-40-20-10-1 | block 4 | 15 / 15 / 15 | 0.094 | 0.070 | 0.144 |
+| x^5 | 2-21-21-21-21-1 | `Fit` | 7 / 8 / 7 | 0.286 | 0.247 | 0.409 |
+| x^6 | 2-40-20-10-1 | block 4 | 10 / 12 / 10 | 0.093 | 0.073 | 0.279 |
+| chain 4 | 2-40-20-10-1 | block 4 | 11 / 11 / 11 | 0.084 | 0.071 | 0.171 |
+| chain 6 | 2-21-21-21-21-21-1 | `Fit` | 2 / 2 / 2 | 0.996 | 0.845 | 2.339 |
+| chain 10 | 2-40-20-10-1 | block 4 | 13 / 13 / 13 | 0.084 | 0.064 | 0.363 |
+| chain 12 | 2-40-20-10-1 | `Fit` | 5 / 9 / 5 | 0.322 | 0.204 | 0.980 |
+| chain 14 | 2-40-20-10-1 | `Fit` | 2 / 5 / 2 | 0.486 | 0.350 | 1.016 |
+| equal chain 3 | 2-40-20-10-1 | `Fit` | 16 / 16 / 16 | 0.038 | 0.032 | 0.046 |
+| equal chain 5 | 2-21-21-21-21-1 | `Fit` | 16 / 16 / 16 | 0.028 | 0.025 | 0.060 |
+| equal chain 14 | 2-40-20-10-1 | block 4 | 15 / 15 / 15 | 0.065 | 0.049 | 0.180 |
+
+The table shows a selection; all 72 cases ( 22 data sets, both topologies, both ways ) are in the measurement of the journal. What they show:
+
+- A network that learned the integers also hits the points between them: all 675 networks ( of 72 cases x 16 ) that learned the integers learned the points between too, none missed them. 23 networks more learned only between them ( in 16 cases, most in chain 12 and chain 14 with `Fit`: 5 against 9 and 2 against 5 ); in the other 56 cases exactly the same networks learned both.
+- Between the integers the error is even a little smaller: Z / G of the learned networks is mostly 0.7 to 0.95. Part of this comes from G containing the borders x = ±10, where the error is largest; Z reaches only to ±9.9.
+- At the border the error is largest, mostly 1.5 to 3 times Z, most of all for high degrees ( x^6, chain 8 to 14 ): there the functions are steepest.
+- One exception: chain 6 with five hidden layers of 21. Its few learned networks hit the integers clearly better than the points between ( Z / G 3.96 with `Fit`, 3.29 with block 4 ), though still below the limit of "learned"; probably they learned the 21 points nearly by heart. x^6 with the same deep network shows it a little with block 4 ( 1.27 ).
+- As above, one or two hidden layers of 21 learn x^2, x^3 and the chains 2 and 3 neither at the integers nor between them.
+
+#### The block size list in the windows ( package 1.8.1, 20.12.2026 )
+
+The field "block size ( 1 = Fit )" of the three windows became a list ( `ComboBox` that can be typed into ): 1, 8, 16, 32 and the fastest size of the network. It starts with 1. Clicked with UI automation in a test program built against the package, the windows outside the screen and not activated:
+
+| Case | 'FFN_Window' | 'FFN_ILGPU_Window' | 'FFN_DX_Window' |
+|-|-|-|-|
+| list | 1, 8, 16, 32, 64 | 1, 8, 16, 32, 1024 | 1, 8, 16, 32, 4096 |
+| starts with 1, can be typed into, locked before "init", free after "init" and "parable" | good | good | good |
+| "train" with 1 ( `Fit` ), with 8 chosen and with 16 typed: epochs +50 / +50 / +30 | good | good | good |
+| empty, "0" and "abc": the last valid size stays | good | good | good |
+| the program never became the active window | good | good | good |
+| counter-check with package 1.7.4 ( text field ) | the list is missing: 4 errors |
+
+**Small block sizes** ( `TrainBlock`, patterns per second, one run, package 1.7.4, the same calculation ):
+
+| Network | block | 'FFN' | 'FFN_ILGPU' | 'FFN_DX' |
+|-|-|-|-|-|
+| 2-40-20-10-1 | 1 / 8 / 16 / 32 | 43,577 / 124,979 / 153,954 / 229,217 | 1,660 / 7,043 / 18,478 / 27,042 | 75 / 422 / 613 / 1,646 |
+| 10-256-256-3 | 1 / 8 / 16 / 32 | 851 / 1,988 / 2,127 / 2,234 | 1,359 / 7,610 / 14,142 / 29,859 | 131 / 437 / 1,301 / 2,085 |
+| 41-62-50-38 | 1 / 8 / 16 / 32 | 11,418 / 19,520 / 20,490 / 20,691 | 2,222 / 13,626 / 25,334 / 44,930 | 182 / 2,523 / 6,194 / 12,807 |
+
+**Why the windows start with 1:** on the parabola of the demo ( 21 patterns, 'FFN', 2000 epochs, 4 start networks ) `Fit` reaches a median error of 0.10, blocks of 8 and 16 stay at 0.28 ( not learned ); at the same number of learning steps the best networks with block 8 to 21 reach 0.03 against 0.05 with `Fit`.
+
+**The focus.** While clicking, the test noted every change of the active window. Each network window took it three times for 10 to 700 ms when it was opened: its zoom windows ( `CanvasTopic`, two `CanvasChart` ) were shown and closed once in their constructor ( `CanvasWindow`, since 2023 ). They are now shown with `ShowActivated = false` and set back to `true` afterwards, so the double-click on a chart still brings its zoom window to the front ( not clicked, it would have taken the focus of the user ). Before: 9 times the active window, 51 good and 1 error; afterwards 0 times, 52 good. The zoom windows still appear for a moment.
+
+#### The views of the value chart ( package 1.8.2, 20.12.2026 )
+
+Until 1.8.1 the value chart showed one input against one output as a curve. A network with more inputs was shown only along one of them, the others hidden in the points. Since 1.8.2 the right mouse button on the chart ( small one and zoom window ) chooses the view, the input on the x-axle, the input on the y-axle and the output:
+
+| View | What it shows | needs |
+|-|-|-|
+| curve ( like before ) | the chosen input to the chosen output, data and prediction | - |
+| target to prediction | every pattern as point, target on x, prediction on y; a perfect network lies on the diagonal, the title gives the mean error | 'predict' once |
+| slice | one input runs over its range, the others stand on fixed values ( start: mean of the patterns ); the patterns near the slice are drawn stronger | 'predict' once |
+| heat map | two inputs as area, the output as color ( 41 x 41 predictions, 81 x 81 in the zoom window ), the patterns with the color of their target | two inputs |
+| 3D surface | the same as height and color, turned with the left mouse button ( `Viewport3D` ) | two inputs |
+| matrix of input pairs | one small heat map for every pair of the first 6 inputs, one color scale | two inputs |
+| parallel coordinates | every input, the target and the prediction as vertical axle, every pattern a line colored by its error | 'predict' once |
+
+In the zoom window a slider for every input that is not on an axle moves its fixed value ( at most 12; "fixed inputs: mean of the patterns" sets them back ). The views calculate with `Predict` of the network; the window gives the chart all patterns and the network with each 'predict' ( `CanvasChart.DataSetNetwork` ). While the automatic training runs the menu and the sliders are locked, so no `Predict` runs beside `Fit`. 'Curve' draws exactly as before; the other two windows ( 'FFN_ILGPU_Window', 'FFN_DX_Window' ) do not give the network yet and show only the curve.
+
+Clicked in a test program built against the package, the window outside the screen and not activated ( 2-10-8-1 on the parabola, 300 epochs; a network 5-10-1 on y = x0·x1 + x2 with 60 patterns; the automatic training; a deep network 14-21x14-1 ):
+
+| Case | Result |
+|-|-|
+| without network data only 'curve' can be chosen, after 'predict' all 7 | good |
+| every view chosen by its menu item, drawn in the small chart and the zoom window as its own layer, no error text | 2 inputs: 6 of 6, 5 inputs: 6 of 6 |
+| sliders in the zoom window ( slice / heat map / 3D / matrix ) | 1 / 0 / 0 / 0 with 2 inputs, 4 / 3 / 3 / 0 with 5 inputs, as expected |
+| a slider moved: one fixed value changes, the small chart is drawn new, the slider stays | 5 of 5 |
+| matrix of input pairs with 5 inputs | 10 heat maps |
+| the same input on x and y | y moves to the next input, no error |
+| 'curve' after all views and 'predict' with 'curve' | the same elements as before the first view ( 141 ) |
+| during the automatic training / after "stop" | menu locked, 0 views free / free again |
+| drawing time, small chart: 2-10-8-1 / 5-10-1 / 14-21x14-1 | heat map 96 / 18 / 151 ms, 3D 35 / 31 / 50 ms, matrix 12 / 58 / 475 ms, the others below 20 ms |
+| the program became the active window | never |
+| counter-check: a copy of the package whose views never draw | 20 errors |
+
+Not covered: the real right click and the drag of the 3D surface with the mouse ( the menu was filled and its items clicked by the test ); the views in the window with data loaded from Excel ( given to the chart directly in the test ); several outputs.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -758,7 +848,8 @@ What the numbers show: the three networks calculate these data sets equally, als
 - A GPU window beside a CPU window: on this computer only CPU windows could be opened. Whether two windows on the same device ( one shared accelerator, they calculate one after the other ) learn bit-identical to a single run was not measured. After closing all windows 5 GPU buffers stay more than before ( 10 against 5 ); known are the matrices of `DataNetInit`, which only the garbage collector frees, the 5 were not assigned one by one. **Update 17.12.2026 ( package 1.5.13 ):** 'DataNetILGPU' frees these matrices now ( table "GPU buffers of 'DataNetInit'" ); the test with several windows was not run again. **Update 18.12.2026 ( measured with package 1.5.15 ):** a GPU window beside a CPU window, clicked on the RTX 5060 Ti and on the Arc B570: the titles name the device, both learn during the automatic training, X on the GPU window ends it while the CPU window learns on, no exception, no dialog. On the RTX the GPU memory of the process was 12 MB at the start, 162 MB with both windows and 148 MB afterwards, also after three more windows trained and closed.
 - 'Integer_ILGPU' and 'String_ILGPU' are not read by a kernel yet; only the way to the GPU and back is tested.
 - 'MatrixDX' on a real graphics card ( only WARP was measured ), its speed, a buffer of more than 2 GB, two devices in one program, a lost device ( driver reset ). **Update 18.12.2026 ( package 1.6.4 ):** the same for 'FFN_DX'; it has no window yet. **Update 18.12.2026 ( package 1.6.5 ):** 'FFN_DX_Window' is there; loading Excel data in it was not measured ( the test copy with the file name given exists only for the other two windows ). **Update 19.12.2026 ( measured with package 1.6.5 ):** on a NVIDIA RTX 5060 Ti the tests of 'MatrixDX' and 'FFN_DX' ran with 0 errors, a buffer of 2059 MB was created and calculated right, the speed is measured ( table "'MatrixDX' and 'FFN_DX' on a graphics card" ). Still not measured: buffers larger than 2059 MB, the Intel Arc, two devices in one program, a lost device, the 'FFN_DX_Window' on a graphics card and loading Excel data in it.
-- `FitBlock` in the windows: the demo still learns with `Fit`. `FitBlock` was measured only through the test, on the RTX 5060 Ti and the CPU; not on the Intel Arc or WARP, and the learning quality only with 'FFN'. **Update 19.12.2026 ( package 1.7.4 ):** the windows have the block size field ( chapter 3 ); built and the code of "train" and the automatic training read, but the windows were not clicked with a block size.
+- `FitBlock` in the windows: the demo still learns with `Fit`. `FitBlock` was measured only through the test, on the RTX 5060 Ti and the CPU; not on the Intel Arc or WARP, and the learning quality only with 'FFN'. **Update 19.12.2026 ( package 1.7.4 ):** the windows have the block size field ( chapter 3 ); built and the code of "train" and the automatic training read, but the windows were not clicked with a block size. **Update 20.12.2026 ( package 1.8.1 ):** clicked with UI automation, "train" with three block sizes in all three windows ( "The block size list in the windows" ); the automatic training with a block size was not clicked.
+- The views of the value chart ( package 1.8.2 ) in 'FFN_ILGPU_Window' and 'FFN_DX_Window'; the real right click and turning the 3D surface with the mouse.
 - Why a block costs 'FFN_DX' about 10 to 15 ms also when it is small: not measured step by step. Suspected are the rows of learning rates and bias, which are copied per block over the CPU-side. **Update 19.12.2026 ( package 1.7.4 ):** measured step by step and fixed ( "Learning in blocks faster" ). Still open: why 'FFN_DX' scatters up to 5 times between two runs of the same build.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 
@@ -814,5 +905,6 @@ What the numbers show: the three networks calculate these data sets equally, als
 | 19.12.2026 | `24044a0` | README: `FitBlock` measured, built from `c136d30`, with eleven broken copies; block sizes for speed and learning quality |
 | 19.12.2026 | `32141b5` | package 1.7.4: rates uploaded once, bias not downloaded again when current ( 'FFN_ILGPU', 'FFN_DX' ); block size field in the three windows |
 | 19.12.2026 | `0844b2c` | README: package 1.7.4 measured, built from `32141b5`, with four broken copies; all block sizes, charts drawn with PowerPoint |
-| 19.12.2026 | ( this commit ) | README: chain equations ( 22 Excel data sets ) loaded and learned with package 1.7.4, built from `0844b2c`; all three networks equal |
+| 19.12.2026 | `2e216e3` | README: chain equations ( 22 Excel data sets ) loaded and learned with package 1.7.4, built from `0844b2c`; all three networks equal |
+| 20.12.2026 | ( this commit ) | package 1.8.1: block size list in the three windows, starting with 1; the zoom windows do not take the focus; README: small block sizes, the windows clicked, chain equations between the integers and with hidden layers per factor x. Package 1.8.2: views of the value chart for more inputs ( right mouse button ), clicked, with a broken copy as counter-check |
 

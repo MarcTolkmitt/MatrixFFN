@@ -45,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 15.12.26
-        /// last edit: 19.12.26
+        /// last edit: 20.12.26
         /// </summary>
-        public Version version = new("0.5.0");
+        public Version version = new("0.6.0");
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -321,7 +321,7 @@ namespace MatrixFFN
         public void DisableUiTrainPred()
         {
             _textBoxInputEpochs.IsEnabled = false;
-            _textBoxInputBlock.IsEnabled = false;
+            _comboBoxInputBlock.IsEnabled = false;
             _buttonTrain.IsEnabled = false;
             _buttonAutomatikTraining.IsEnabled = false;
             _buttonAutomatikTrainingStop.IsEnabled = false;
@@ -336,7 +336,7 @@ namespace MatrixFFN
         public void EnableUiTrainPred( )
         {
             _textBoxInputEpochs.IsEnabled = true;
-            _textBoxInputBlock.IsEnabled = true;
+            _comboBoxInputBlock.IsEnabled = true;
             _buttonTrain.IsEnabled = true;
             if ( network.epochsNumber > 0 )
                 _buttonAutomatikTraining.IsEnabled = true;
@@ -1320,18 +1320,18 @@ namespace MatrixFFN
         }   // end: _TextBoxInputEpochs_TextChanged
 
         /// <summary>
-        /// Event handler: _TextBoxInputBlock_TextChanged
-        /// <para>block size for 'FitBlock', 1 is 'Fit' ( 19.12.26 )</para>
+        /// Event handler: _ComboBoxInputBlock_TextChanged
+        /// <para>block size for 'FitBlock', 1 is 'Fit' ( 19.12.26; 20.12.26: 'ComboBox' to choose or type )</para>
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        private void _TextBoxInputBlock_TextChanged( object sender, TextChangedEventArgs e )
+        private void _ComboBoxInputBlock_TextChanged( object sender, TextChangedEventArgs e )
         {
             // while typing the field can be empty: the last valid number stays
-            if ( int.TryParse( _textBoxInputBlock.Text, out int block ) && ( block > 0 ) )
+            if ( int.TryParse( _comboBoxInputBlock.Text, out int block ) && ( block > 0 ) )
                 textBoxInputBlock = block;
 
-        }   // end: _TextBoxInputBlock_TextChanged
+        }   // end: _ComboBoxInputBlock_TextChanged
 
         /// <summary>
         /// Event handler: Window_Loaded
@@ -1348,7 +1348,7 @@ namespace MatrixFFN
             textBoxShowIn = int.Parse( _textBoxShowIn.Text );
             textBoxShowOut = int.Parse(_textBoxShowOut.Text );
             textBoxInputEpochs = int.Parse( _textBoxInputEpochs.Text ) ;
-            textBoxInputBlock = int.Parse( _textBoxInputBlock.Text );
+            textBoxInputBlock = int.Parse( _comboBoxInputBlock.Text );
 
         }   // end: Window_Loaded
 

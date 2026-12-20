@@ -44,9 +44,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 19.12.26
+        /// last edit: 20.12.26
         /// </summary>
-        public Version version = new("1.5.0");
+        public Version version = new("1.6.1");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -279,7 +279,7 @@ namespace MatrixFFN
         public void DisableUiTrainPred()
         {
             _textBoxInputEpochs.IsEnabled = false;
-            _textBoxInputBlock.IsEnabled = false;
+            _comboBoxInputBlock.IsEnabled = false;
             _buttonTrain.IsEnabled = false;
             _buttonAutomatikTraining.IsEnabled = false;
             _buttonAutomatikTrainingStop.IsEnabled = false;
@@ -294,7 +294,7 @@ namespace MatrixFFN
         public void EnableUiTrainPred( )
         {
             _textBoxInputEpochs.IsEnabled = true;
-            _textBoxInputBlock.IsEnabled = true;
+            _comboBoxInputBlock.IsEnabled = true;
             _buttonTrain.IsEnabled = true;
             if ( network.epochsNumber > 0 )
                 _buttonAutomatikTraining.IsEnabled = true;
@@ -318,6 +318,7 @@ namespace MatrixFFN
             DisableUiDataset( );
             DisableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = true;
+            canvasChartWindow_Values.kindLocked = true;     // no 'Predict' from the views while learning ( 20.12.26 )
 
         }   // end: DisableUiAutomatic
 
@@ -335,6 +336,7 @@ namespace MatrixFFN
             EnableUiDataset( );
             EnableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = false;
+            canvasChartWindow_Values.kindLocked = false;
 
         }   // end: EnableUiAutomatic
 
@@ -350,6 +352,13 @@ namespace MatrixFFN
             canvasChartWindow_Values.titleText = titleText;
             canvasChartWindow_Values.DataAdd( xValues, yValues );
             canvasChartWindow_Values.DataAdd( xValues, predictArray );
+            // the views for more inputs ( right mouse button, 20.12.26 ) get all patterns and 'Predict'
+            if ( datasetCheckLoad )
+                canvasChartWindow_Values.DataSetNetwork( network.localInputArrayField,
+                    network.localOutputArrayField, network.Predict, textBoxShowIn, textBoxShowOut );
+            else
+                canvasChartWindow_Values.DataSetNetwork( inputArrayField, outputArrayField,
+                    network.Predict, textBoxShowIn, textBoxShowOut );
             canvasChartWindow_Values.ShowChart();
 
             canvasChartWindow_Errors.DataClear();
@@ -1275,18 +1284,18 @@ namespace MatrixFFN
         }   // end: _TextBoxInputEpochs_TextChanged
 
         /// <summary>
-        /// Event handler: _TextBoxInputBlock_TextChanged
-        /// <para>block size for 'FitBlock', 1 is 'Fit' ( 19.12.26 )</para>
+        /// Event handler: _ComboBoxInputBlock_TextChanged
+        /// <para>block size for 'FitBlock', 1 is 'Fit' ( 19.12.26; 20.12.26: 'ComboBox' to choose or type )</para>
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        private void _TextBoxInputBlock_TextChanged( object sender, TextChangedEventArgs e )
+        private void _ComboBoxInputBlock_TextChanged( object sender, TextChangedEventArgs e )
         {
             // while typing the field can be empty: the last valid number stays
-            if ( int.TryParse( _textBoxInputBlock.Text, out int block ) && ( block > 0 ) )
+            if ( int.TryParse( _comboBoxInputBlock.Text, out int block ) && ( block > 0 ) )
                 textBoxInputBlock = block;
 
-        }   // end: _TextBoxInputBlock_TextChanged
+        }   // end: _ComboBoxInputBlock_TextChanged
 
         /// <summary>
         /// Event handler: Window_Loaded
@@ -1303,7 +1312,7 @@ namespace MatrixFFN
             textBoxShowIn = int.Parse( _textBoxShowIn.Text );
             textBoxShowOut = int.Parse(_textBoxShowOut.Text );
             textBoxInputEpochs = int.Parse( _textBoxInputEpochs.Text ) ;
-            textBoxInputBlock = int.Parse( _textBoxInputBlock.Text );
+            textBoxInputBlock = int.Parse( _comboBoxInputBlock.Text );
 
         }   // end: Window_Loaded
 

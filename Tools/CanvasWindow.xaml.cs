@@ -37,9 +37,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 18.12.26
+        /// last edit: 20.12.26
         /// </summary>
-        public Version version = new("1.1.0");
+        public Version version = new("1.2.0");
         /// <summary>
         /// Flag to close the window for real at programs end.
         /// </summary>
@@ -54,8 +54,10 @@ namespace MatrixFFN.Tools
         public CanvasWindow( )
         {
             InitializeComponent( );
+            _canvasWindow.ShowActivated = false;
             _canvasWindow.Show( );
             _canvasWindow.Close();
+            _canvasWindow.ShowActivated = true;
 
         }   // end: CanvasWindow ( constructor )
 
@@ -68,8 +70,10 @@ namespace MatrixFFN.Tools
         {
             InitializeComponent();
             _canvasWindow.Title = titelText;
+            _canvasWindow.ShowActivated = false;
             _canvasWindow.Show();
             _canvasWindow.Close();
+            _canvasWindow.ShowActivated = true;
 
         }   // end: CanvasWindow ( constructor )
 
