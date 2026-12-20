@@ -906,5 +906,5 @@ Not covered: the real right click and the drag of the 3D surface with the mouse 
 | 19.12.2026 | `32141b5` | package 1.7.4: rates uploaded once, bias not downloaded again when current ( 'FFN_ILGPU', 'FFN_DX' ); block size field in the three windows |
 | 19.12.2026 | `0844b2c` | README: package 1.7.4 measured, built from `32141b5`, with four broken copies; all block sizes, charts drawn with PowerPoint |
 | 19.12.2026 | `2e216e3` | README: chain equations ( 22 Excel data sets ) loaded and learned with package 1.7.4, built from `0844b2c`; all three networks equal |
-| 20.12.2026 | ( this commit ) | package 1.8.1: block size list in the three windows, starting with 1; the zoom windows do not take the focus; README: small block sizes, the windows clicked, chain equations between the integers and with hidden layers per factor x. Package 1.8.2: views of the value chart for more inputs ( right mouse button ), clicked, with a broken copy as counter-check |
+| 20.12.2026 | `a4d6358` | package 1.8.1: block size list in the three windows, starting with 1; the zoom windows do not take the focus; README: small block sizes, the windows clicked, chain equations between the integers and with hidden layers per factor x. Package 1.8.2: views of the value chart for more inputs ( right mouse button ), clicked, with a broken copy as counter-check |
 
