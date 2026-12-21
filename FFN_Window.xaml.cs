@@ -44,9 +44,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 20.12.26
+        /// last edit: 21.12.26
         /// </summary>
-        public Version version = new("1.6.1");
+        public Version version = new("1.7.0");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -726,10 +726,26 @@ namespace MatrixFFN
             if ( _topicCheck.IsChecked == true )
             {
                 canvasTopicWindow_NetLayers.ShowTopic();
+                _textBoxInputEpochs.Text = IntervalForTopic( network.layersTopic ).ToString();
 
             }
 
         }   // end: _TextBoxNetLayers_TextChanged
+
+        /// <summary>
+        /// Interval ( 'epochs' ) of the automatic training depending on the network ( 21.12.26: "Vom Netz abhängig machen.
+        /// Ich habe bei der Parabel mit 250 gute Ergebnisse gehabt." ). Measured with the parable and the window's 'AutomaticLoop'
+        /// ( KettenTest K13/K14, 16 networks each ): up to 2 hidden layers 250 is best ( 2-40-20-1: all 16 under 0.27 after 9000 epochs ),
+        /// from 3 hidden layers on 2500 ( 2-40-20-10-1: 15 of 16 against 11 with 250 ). The field can still be changed by hand.
+        /// </summary>
+        /// <param name="topic">layers of the network, inputs first</param>
+        /// <returns>epochs per interval</returns>
+        static int IntervalForTopic( int[] topic )
+        {
+            int hiddenLayers = ( topic == null ) ? 0 : topic.Length - 2;
+            return ( ( hiddenLayers >= 3 ) ? 2500 : 250 );
+
+        }   // end: IntervalForTopic
 
         /// <summary>
         /// Event handler: _ButtonDatasetParable_Click
