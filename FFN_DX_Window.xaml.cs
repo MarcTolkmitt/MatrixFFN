@@ -45,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 18.12.26 ( from 'FFN_ILGPU_Window' 0.4.0 )
-        /// last edit: 20.12.26
+        /// last edit: 22.12.26
         /// </summary>
-        public Version version = new("0.3.0");
+        public Version version = new("0.4.0");
         /// <summary>
         /// local FFN_DX
         /// </summary>
@@ -360,6 +360,7 @@ namespace MatrixFFN
             DisableUiDataset( );
             DisableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = true;
+            canvasChartWindow_Values.kindLocked = true;     // no 'Predict' from the views while learning ( 22.12.26, like 'FFN_Window' )
 
         }   // end: DisableUiAutomatic
 
@@ -377,6 +378,7 @@ namespace MatrixFFN
             EnableUiDataset( );
             EnableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = false;
+            canvasChartWindow_Values.kindLocked = false;
 
         }   // end: EnableUiAutomatic
 
@@ -392,6 +394,13 @@ namespace MatrixFFN
             canvasChartWindow_Values.titleText = titleText;
             canvasChartWindow_Values.DataAdd( xValues, yValues );
             canvasChartWindow_Values.DataAdd( xValues, predictArray );
+            // the views for more inputs ( right mouse button, 22.12.26 like 'FFN_Window' ) get all patterns and 'Predict'
+            if ( datasetCheckLoad )
+                canvasChartWindow_Values.DataSetNetwork( network.localInputArrayField,
+                    network.localOutputArrayField, network.Predict, textBoxShowIn, textBoxShowOut );
+            else
+                canvasChartWindow_Values.DataSetNetwork( inputArrayField, outputArrayField,
+                    network.Predict, textBoxShowIn, textBoxShowOut );
             canvasChartWindow_Values.ShowChart();
 
             canvasChartWindow_Errors.DataClear();
