@@ -128,6 +128,8 @@ There is a demo program for the whole project.
 
 **Update 17.12.2026 ( package 1.5.8 ):** the menu "Data / ILGPU device" is gone again. Instead the menu **'FFN'** has three items "Open an FFN_ILGPU window ( Auto / GPU / CPU )": every click opens a new **'FFN_ILGPU_Window'** with its own network on the chosen device, so one simulation can run on the CPU and another one on the GPU at the same time. The title shows the network file ( `FFN_ILGPU_<device>_<number>.network`, the lowest number that no open window uses ) and the device. Closing a window with X ends it for real: the automatic training stops, and the network frees its GPU memory after the running work.
 
+"Open the FFN window" works the same way: every click opens a new **'FFN_Window'** with its own network, so several of them can learn side by side. The first one uses `FFN.network`, the next ones `FFN_2.network`, `FFN_3.network` and so on ( the lowest number that no open window uses ), and the title shows the file. In the demo X ends such a window for real; used in your own program, an 'FFN_Window' still only hides on X until `isNowToEnd` is set ( appendix, "Several 'FFN_Window'" ).
+
 **Update 19.12.2026 ( package 1.7.4 ):** the three network windows have a field "block size ( 1 = Fit )" under the training buttons. With 1 they learn with `Fit` like before, with a larger number with `FitBlock` in blocks of that size ( "train" and the automatic training ). The field starts with the block size measured as fastest for the network: 64 in the 'FFN_Window', 1024 in the 'FFN_ILGPU_Window', 4096 in the 'FFN_DX_Window' ( appendix, "Learning in blocks faster" ). Remember that a block is one learning step: for the same result it needs more epochs.
 
 **Update 20.12.2026 ( package 1.8.1 ):** the field is now a list that can also be typed into: 1, 8, 16, 32 and the fastest block size of the network ( 64, 1024 or 4096 ). It starts with **1** ( `Fit` ): the demo data has only 21 patterns, a larger block makes fewer learning steps per epoch, and the demo would show nearly nothing learned ( appendix, "The block size list in the windows" ). The tooltip names the fastest size. Opening a network window does not take the focus any more: its three zoom windows were shown once when created and became the active window for a moment.
@@ -881,6 +883,21 @@ Not covered: the two windows were not clicked, no graphics card, the way over Ex
 
 Package 1.11.2 let `FFN.Train` write into the matrices it already has instead of creating two per pattern; 1.11.3 took that back, because it needed an extra field only for a `Train` after a `Train_LocalData`, and the gain was not measured.
 
+#### Several 'FFN_Window' ( package 1.11.6, 24.12.2026 )
+
+Until 1.11.5 the demo kept one 'FFN_Window': a second click on "Open the FFN window" only brought it to the front, while the windows of 'FFN_ILGPU' and 'FFN_DX' could be opened several times. Now all three behave alike:
+
+| | until 1.11.5 | since 1.11.6 |
+|-|-|-|
+| a click on "Open the FFN window" | shows the one window | opens a new window with its own network |
+| network file | `FFN.network` | `FFN.network`, then `FFN_2.network`, `FFN_3.network`, ... ( the lowest free number ) |
+| title | "FFN_Window" | "FFN_Window - " and the network file |
+| X on the window in the demo | hides it, the network stays | ends it; a trained network that was not saved is gone ( it is saved after "train" and with "Save", as before ) |
+
+For that the 'FFN_Window' has a second constructor with the name of its network file and the field `networkName`, like the 'FFN_ILGPU_Window'. The constructor without parameters and the hiding on X are unchanged for programs that use the window themselves; the demo sets `isNowToEnd` on each window it opens.
+
+Not covered: this was built without warnings and the code read, but the windows were not clicked.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -953,4 +970,3 @@ Package 1.11.2 let `FFN.Train` write into the matrices it already has instead of
 | 20.12.2026 | `a4d6358` | package 1.8.1: block size list in the three windows, starting with 1; the zoom windows do not take the focus; README: small block sizes, the windows clicked, chain equations between the integers and with hidden layers per factor x. Package 1.8.2: views of the value chart for more inputs ( right mouse button ), clicked, with a broken copy as counter-check |
 | 24.12.2026 | `c791fd1` | package 1.11.1: the variants compared with their model, what was found corrected in all of them ( "The variants against their model" ); package 1.11.2: `FFN.Train` writes into its matrices |
 | 24.12.2026 | `5836988` | package 1.11.3: the change of 1.11.2 taken back |
-

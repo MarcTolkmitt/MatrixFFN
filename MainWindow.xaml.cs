@@ -34,17 +34,17 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 01.12.26
-        /// last edit: 18.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        Version version = new( "0.4.1" );
+        Version version = new( "0.5.0" );
         /// <summary>
         /// the example: dataset and network
         /// </summary>
         readonly ParableDemo demo = new( );
         /// <summary>
-        /// the big network window, created on the first use
+        /// the open windows with 'FFN', each with its own network ( 24.12.26, before: one window )
         /// </summary>
-        FFN_Window? networkWindow;
+        readonly List<FFN_Window> networkWindows = new( );
         /// <summary>
         /// the open windows with 'FFN_ILGPU', each on its own device ( 17.12.26 )
         /// </summary>
@@ -78,11 +78,10 @@ namespace MatrixFFN
         /// <param name="e">send parameter from it</param>
         private void Window_Closing( object sender, System.ComponentModel.CancelEventArgs e )
         {
-            if ( networkWindow != null )
-            {   // otherwise it would only hide
-                networkWindow.isNowToEnd = true;
-                networkWindow.Close( );
-                networkWindow = null;
+            foreach ( FFN_Window window in networkWindows.ToArray( ) )
+            {   // otherwise it would only hide ( 'Closed' takes it from the list )
+                window.isNowToEnd = true;
+                window.Close( );
 
             }   // end: otherwise it would only hide
             foreach ( FFN_ILGPU_Window window in networkWindowsILGPU.ToArray( ) )
@@ -224,7 +223,9 @@ namespace MatrixFFN
         }   // end: MenuSave_Click
 
         /// <summary>
-        /// handler function -> MenuItem: opens the network window ( it has its own network )
+        /// handler function -> MenuItem: opens a new network window with 'FFN'.
+        /// Every window has its own network, so several can run at the same time
+        /// ( 24.12.26, like the windows of 'FFN_ILGPU' and 'FFN_DX' ).
         /// </summary>
         /// <param name="sender">triggering UI-element</param>
         /// <param name="e">send parameter from it</param>
@@ -232,9 +233,20 @@ namespace MatrixFFN
         {
             try
             {
-                networkWindow ??= new FFN_Window { Owner = this };
-                networkWindow.Show( );
-                networkWindow.Activate( );
+                // the lowest number that no open window uses:
+                // after closing, the next window finds the saved network again.
+                // The first window keeps the name "FFN.network" of the single window before.
+                int number = 1;
+                while ( networkWindows.Exists( w => w.networkName == NetworkNameFFN( number ) ) )
+                    number++;
+                FFN_Window window = new( NetworkNameFFN( number ) ) { Owner = this };
+                // X ends the window for real ( alone, 'FFN_Window' only hides ), like the other two
+                window.isNowToEnd = true;
+                networkWindows.Add( window );
+                window.Closed += ( s, a ) => networkWindows.Remove( window );
+                window.Show( );
+                window.Activate( );
+                Display( $"FFN window '{window.networkName}'" );
 
             }
             catch ( Exception ex )
@@ -244,6 +256,18 @@ namespace MatrixFFN
             }
 
         }   // end: MenuWindow_Click
+
+        /// <summary>
+        /// The network file of the 'FFN' window with this number: "FFN.network" for the
+        /// first one ( the name of the single window before ), then "FFN_2.network", ...
+        /// </summary>
+        /// <param name="number">number of the window, from 1</param>
+        /// <returns>file name without the directory</returns>
+        static string NetworkNameFFN( int number )
+        {
+            return ( ( number == 1 ) ? "FFN.network" : $"FFN_{number}.network" );
+
+        }   // end: NetworkNameFFN
 
         /// <summary>
         /// handler function -> MenuItem: opens a new network window with 'FFN_ILGPU'

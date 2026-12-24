@@ -44,13 +44,18 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 21.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.7.0");
+        public Version version = new("1.8.0");
         /// <summary>
         /// local FFN
         /// </summary>
         FFN network;
+        /// <summary>
+        /// the file name of the network of this window, without the directory ( 24.12.26,
+        /// like 'FFN_ILGPU_Window' ): several windows can be open, each with its own network
+        /// </summary>
+        public string networkName;
         /// <summary>
         /// Input data for the network.
         /// </summary>
@@ -137,19 +142,32 @@ namespace MatrixFFN
         bool initCheck;
 
         /// <summary>
-        /// Constructor to init all the components ( UI ).
+        /// Constructor to init all the components ( UI ), with the network file "FFN.network".
         /// </summary>
-        public FFN_Window() 
+        public FFN_Window() : this( "FFN.network" )
         {
+
+        }   // end: FFN_Window ( constructor )
+
+        /// <summary>
+        /// Constructor to init all the components ( UI ).
+        /// <para>Every window has its own network ( 24.12.26, like 'FFN_ILGPU_Window' ),
+        /// so several windows can be open at the same time.</para>
+        /// </summary>
+        /// <param name="inNetworkName">the file name of the network, without the directory</param>
+        public FFN_Window( string inNetworkName )
+        {
+            networkName = inNetworkName;
             InitializeComponent();
             ForwardUiSetStatusWorking( "Window is starting up...", 5 );
 
-            canvasTopicWindow_NetLayers = new CanvasTopic( "a view of the net", 
+            canvasTopicWindow_NetLayers = new CanvasTopic( "a view of the net",
                     ref _canvasNetLayers );
 
             workingDirectory = GetDirectory( );
-            string fullFileName = workingDirectory + "FFN.network";
+            string fullFileName = workingDirectory + networkName;
             network = new FFN( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
+            Title = $"{Title} - {networkName}";
 
             SetLabelFileName();
             SetTextBoxNetLayers( canvasTopicWindow_NetLayers.workingTopic );
@@ -927,7 +945,7 @@ namespace MatrixFFN
             _initCheck.IsChecked = true;
             _datasetCheckParable.IsChecked = false;
             _datasetCheckLoad.IsChecked = false;
-            string fullFileName = GetDirectory() + "FFN.network";
+            string fullFileName = GetDirectory() + networkName;
             network = new FFN( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
             epochsTotal = 0;
 
