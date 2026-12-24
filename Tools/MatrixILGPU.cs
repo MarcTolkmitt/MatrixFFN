@@ -47,7 +47,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.6.0");
+        public Version version = new("1.6.1");
 
         /// <summary>
         /// ILGPU: working process on the device, lifetime is given from the 'Device' ( 'GarbageCollector' ).
@@ -1048,7 +1048,7 @@ namespace MatrixFFN.Tools
             if ( ( m1.sizeX != m2.sizeX ) || ( m1.sizeY != m2.sizeY ) )
                 throw new ArgumentException(
                     "MatrixILGPU.SubtractMatrix: different sizes of the matrices, Abort!",
-                        "shape( m1 ) != shape( m2 )" );
+                        "( (m1.sizeX != m2.sizeX) || (m1.sizeY != m2.sizeY) )" );
 
             MatrixILGPU temp = new( m1.accelerator, m1.sizeX, m1.sizeY, 0 );
 
@@ -1370,7 +1370,7 @@ namespace MatrixFFN.Tools
             if ( ( m1.sizeX != m2.sizeX ) || ( m1.sizeY != m2.sizeY ) )
                 throw new ArgumentException(
                     "MatrixILGPU.MultiplySameSize: incompatible sizes of the two matrices, Abort!",
-                        "shape( m1 ) != shape( m2 )" );
+                        "( (m1.sizeX != m2.sizeX) || (m1.sizeY != m2.sizeY) )" );
 
             MatrixILGPU target = new( m1.accelerator, m1.sizeX, m1.sizeY, 0 );
 

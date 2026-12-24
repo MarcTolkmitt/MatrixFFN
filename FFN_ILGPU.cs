@@ -29,7 +29,7 @@ namespace MatrixFFN
     /// automatic data normalization.
     /// <para>
     /// I though I will do it all with 'decimal' - bad try. It's still a
-    /// construction side and thus i will make it the dirty way
+    /// construction site and thus i will make it the dirty way
     /// with double.
     /// </para>
     /// </summary>
@@ -39,7 +39,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.7.0");
+        public Version version = new("1.7.1");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -118,7 +118,7 @@ namespace MatrixFFN
         /// <summary>
         /// Normalization with the 'DataNetILGPU' ?
         /// </summary>
-        bool normaliseData;
+        bool normalizeData;
         /// <summary>
         /// Parameter from the constructor.
         /// <para>
@@ -190,7 +190,7 @@ namespace MatrixFFN
         /// </summary>
         public List<long> listEpochs;
         /// <summary>
-        /// Font-end is 'CanvasTopic' using this string.
+        /// Font end is 'CanvasTopic' using this string.
         /// </summary>
         public string workingTopic = "";
         /// <summary>
@@ -251,10 +251,10 @@ namespace MatrixFFN
         /// </para>
         /// </summary>
         /// <param name="layersIn">Ex.: layers = { 2, 3, 1 } or = { 3, 15, 7, 2 }</param>
-        /// <param name="normalise">New: data normalization by 'DataNetILGPU'ing.</param>
+        /// <param name="normalize">New: data normalization by 'DataNetILGPU'ing.</param>
         /// <param name="name">filename for the net</param>
         /// <param name="device">the device ( 17.12.26 ), null: 'MatrixILGPU.deviceChoice'</param>
-        public FFN_ILGPU( int[] layersIn, bool normalise, string name = "FFN_ILGPU.netz", DeviceChoice_ILGPU? device = null )
+        public FFN_ILGPU( int[] layersIn, bool normalize, string name = "FFN_ILGPU.netz", DeviceChoice_ILGPU? device = null )
         {
             // ILGPU: the device of the network, before the first matrix
             accelerator = ( device == null ) ? MatrixILGPU.DefaultAccelerator( ) : MatrixILGPU.GetAccelerator( device.Value );
@@ -263,7 +263,7 @@ namespace MatrixFFN
             layersNo = layersTopic.Length;
             fileName = (string)name;
             targetT = new MatrixILGPU( accelerator, 1, layersTopic[ layersNo - 1 ], 0 );
-            normaliseData = normalise;
+            normalizeData = normalize;
             dNetInput = new DataNetILGPU();
             dNetOutput = new DataNetILGPU( "out" );
             epochsNumber = 0;
@@ -343,7 +343,7 @@ namespace MatrixFFN
             layersNo = layersTopic.Length;
             fileName = (string)name;
             targetT = new MatrixILGPU( accelerator, 1, layersTopic[ layersNo - 1 ], 0 );
-            normaliseData = true;
+            normalizeData = true;
             dNetInput = new DataNetILGPU();
             dNetOutput = new DataNetILGPU( "out" );
             epochsNumber = 0;
@@ -477,7 +477,7 @@ namespace MatrixFFN
             writer.Write( netLayersT.Length );
             for ( int pos = 0; pos < netLayersT.Length; pos++ )
                 netLayersT[ pos ].SaveDataToWriter( writer );
-            writer.Write( normaliseData );
+            writer.Write( normalizeData );
             writer.Write( layersNo );
             writer.Write( layersTopic.Length );
             for ( int pos = 0; pos < layersTopic.Length; pos++ )
@@ -573,7 +573,7 @@ namespace MatrixFFN
             netLayersT = new MatrixILGPU[ tempInt ];
             for ( int pos = 0; pos < netLayersT.Length; pos++ )
                 netLayersT[ pos ] = new MatrixILGPU( accelerator, reader );
-            normaliseData = reader.ReadBoolean( );
+            normalizeData = reader.ReadBoolean( );
             layersNo = reader.ReadInt32( );
             tempInt = reader.ReadInt32( );
             layersTopic = new int[ tempInt ];
@@ -738,7 +738,7 @@ namespace MatrixFFN
         /// This function makes a 'feed forward predict' 
         /// on the given data.
         /// <para>Normalized stays normalized. 
-        /// The flag 'normaliseData' will take care of that.</para>
+        /// The flag 'normalizeData' will take care of that.</para>
         /// </summary>
         /// <param name="inputLayer">input data into the net</param>
         /// <returns>predicted output values</returns>
@@ -751,7 +751,7 @@ namespace MatrixFFN
 
             stopWatchPredict.Start();
             double[] inputData = (double[])inputLayer;
-            if ( normaliseData )
+            if ( normalizeData )
                 inputData = NormInputArray( inputData );
             MatrixILGPU[] layersT = new MatrixILGPU[layersNo];
             layersT[ 0 ] =
@@ -768,7 +768,7 @@ namespace MatrixFFN
             double[] outputLayer = layersT[layersT.Length - 1].ToArray();
             foreach ( MatrixILGPU layer in layersT )
                 layer.Dispose( );
-            if ( normaliseData )
+            if ( normalizeData )
                 outputLayer = DeNormOutputArray( outputLayer );
             stopWatchPredict.Stop();
             timePredict = stopWatchPredict.ToString();
@@ -806,7 +806,7 @@ namespace MatrixFFN
                 for ( int pos = 0; pos < block; pos++ )
                 {
                     double[] inputData = inputLayers[ start + pos ];
-                    if ( normaliseData )
+                    if ( normalizeData )
                         inputData = NormInputArray( inputData );
                     for ( int node = 0; node < inputData.Length; node++ )
                         layer.data[ pos, node ] = inputData[ node ];
@@ -839,7 +839,7 @@ namespace MatrixFFN
                     double[] outputLayer = new double[ layersTopic[ layersNo - 1 ] ];
                     for ( int node = 0; node < outputLayer.Length; node++ )
                         outputLayer[ node ] = layer.data[ pos, node ];
-                    if ( normaliseData )
+                    if ( normalizeData )
                         outputLayer = DeNormOutputArray( outputLayer );
                     outputLayers[ start + pos ] = outputLayer;
 
@@ -858,7 +858,7 @@ namespace MatrixFFN
         /// This function makes a 'feed forward predict'
         /// on the given local data.
         /// <para>Normalized stays normalized.
-        /// The flag 'normaliseData' will take care of that.</para>
+        /// The flag 'normalizeData' will take care of that.</para>
         /// </summary>
         /// <param name="patternNumber">local input data into the net</param>
         /// <returns>predicted output values</returns>
@@ -878,7 +878,7 @@ namespace MatrixFFN
 
             stopWatchPredict.Start();
             double[] inputData = (double[])localInputArrayField[ patternNumber ];
-            if ( normaliseData )
+            if ( normalizeData )
                 inputData = NormInputArray( inputData );
             MatrixILGPU[] layersT = new MatrixILGPU[layersNo];
             layersT[ 0 ] =
@@ -895,7 +895,7 @@ namespace MatrixFFN
             double[] outputLayer = layersT[layersT.Length - 1].ToArray();
             foreach ( MatrixILGPU layer in layersT )
                 layer.Dispose( );
-            if ( normaliseData )
+            if ( normalizeData )
                 outputLayer = DeNormOutputArray( outputLayer );
             stopWatchPredict.Stop();
             timePredict = stopWatchPredict.ToString();
@@ -926,7 +926,7 @@ namespace MatrixFFN
             biasOnCpu = false;      // 'Train' changes the GPU-side of the bias ( 19.12.26 )
             double[] inputData = (double[])inputLayer;
             double[] outputData = (double[])outputLayer;
-            if ( normaliseData )
+            if ( normalizeData )
             {
                 inputData = NormInputArray( inputData );
                 outputData = NormOutputArray( outputData );
@@ -966,7 +966,7 @@ namespace MatrixFFN
                 // coming evaluated from both sides ( input/output layer ) is
                 // towards the hidden layers
                 gradientT[ pos ].MultiplySameSize( learnRateT[ pos ] );
-                if ( normaliseData )
+                if ( normalizeData )
                     gradientT[ pos ].MultiplySameSize( learnRateTprev[ pos ] );
 
             }
@@ -1051,7 +1051,7 @@ namespace MatrixFFN
                 // coming evaluated from both sides ( input/output layer ) is
                 // towards the hidden layers
                 gradientT[ pos ].MultiplySameSize( learnRateT[ pos ] );
-                if ( normaliseData )
+                if ( normalizeData )
                     gradientT[ pos ].MultiplySameSize( learnRateTprev[ pos ] );
 
             }
@@ -1113,7 +1113,7 @@ namespace MatrixFFN
 
             stopWatchFit.Start();
 
-            if ( ( normaliseData ) && ( epochsNumber == 0 ) )
+            if ( ( normalizeData ) && ( epochsNumber == 0 ) )
                 DataNetInit( inputArrayField, outputArrayField );
             string text = "";
             errorSum = 0;
@@ -1321,7 +1321,7 @@ namespace MatrixFFN
                     throw new ArgumentException(
                         "FFN_ILGPU.TrainBlock: data has to fit to the network layers, Abort!",
                             "( ( inputData.Length != layersTopic[ 0 ] ) || ( outputData.Length != outputs ) )" );
-                if ( normaliseData )
+                if ( normalizeData )
                 {
                     inputData = NormInputArray( inputData );
                     outputData = NormOutputArray( outputData );
@@ -1341,7 +1341,7 @@ namespace MatrixFFN
                 for ( int pos = 1; pos < layersNo; pos++ )
                 {
                     RepeatRow( learnRateT[ pos ], buffer.rate[ pos ] );
-                    if ( normaliseData )
+                    if ( normalizeData )
                         RepeatRow( learnRateTprev[ pos ], buffer.ratePrev[ pos ] );
 
                 }
@@ -1368,7 +1368,7 @@ namespace MatrixFFN
                 MatrixILGPU.DeriveSigmoid( buffer.layers[ pos ], buffer.gradient[ pos ] );
                 buffer.gradient[ pos ].MultiplySameSize( buffer.error[ pos ] );
                 buffer.gradient[ pos ].MultiplySameSize( buffer.rate[ pos ] );
-                if ( normaliseData )
+                if ( normalizeData )
                     buffer.gradient[ pos ].MultiplySameSize( buffer.ratePrev[ pos ] );
 
             }
@@ -1459,7 +1459,7 @@ namespace MatrixFFN
 
             stopWatchFit.Start();
 
-            if ( ( normaliseData ) && ( epochsNumber == 0 ) )
+            if ( ( normalizeData ) && ( epochsNumber == 0 ) )
                 DataNetInit( inputArrayField, outputArrayField );
             errorSum = 0;
 
@@ -1680,7 +1680,7 @@ namespace MatrixFFN
         }   // end: SetLearningRate
 
         /// <summary>
-        /// Helper function for the 'Font-end' ( 'CanvasChart' ) to make the data
+        /// Helper function for the 'Font end' ( 'CanvasChart' ) to make the data
         /// seen after loading .
         /// <para>
         /// From the layers field ( int[] ) a string representation
@@ -1833,7 +1833,7 @@ namespace MatrixFFN
         public void InitLocalData( )
         {
             int dataLength = localInputArrayField.Length;
-            if ( ( normaliseData ) && ( epochsNumber == 0 ) )
+            if ( ( normalizeData ) && ( epochsNumber == 0 ) )
                 DataNetInit( localInputArrayField, localOutputArrayField );
             localInputArrayFieldNormed =
                     new double[ dataLength ][];
@@ -1849,7 +1849,7 @@ namespace MatrixFFN
             localNetLayers0 = new MatrixILGPU[ dataLength ];
             localtargetT = new MatrixILGPU[ dataLength ];
 
-            if ( normaliseData )
+            if ( normalizeData )
             {   // prepare the normalized data
                 for ( int sampleN = 0; sampleN < dataLength; sampleN++ )
                 {
@@ -1865,7 +1865,7 @@ namespace MatrixFFN
 
             for ( int sampleN = 0; sampleN < dataLength; sampleN++ )
             {   // prepare the speed data
-                if ( normaliseData )
+                if ( normalizeData )
                 {
                     localNetLayers0[ sampleN ] =
                         MatrixILGPU.FromArray( localInputArrayFieldNormed[ sampleN ], accelerator );
