@@ -30,6 +30,8 @@ Tested with 53 checks against the built package on the CPU accelerator of ILGPU 
 
 **Update 24.12.2026 ( package 1.11.2 ):** `FFN.Train` writes the pattern into the matrices it already has ( `FromArray( inputData, netLayers[ 0 ] )`, `FromArrayTranspose( outputData, targetT )` ) instead of creating two new ones per pattern. After `Train_LocalData` the input layer points into the local data, there `Train` takes a new matrix once, so the local data stay ( field `netLayers0IsLocal`, like in 'FFN_ILGPU' and 'FFN_DX' ). Tested with 4 more checks ( 57 in all ); counter-check: without the field 3 of them fail. The speed is not measured, the GPU variants are unchanged here.
 
+**Update 24.12.2026 ( package 1.11.3 ):** the change of 1.11.2 is taken back, `FFN.Train` creates its two matrices per pattern again as before. The field was only needed for a 'Train' after a 'Train_LocalData' on the same network, and the gain was not measured.
+
 
 
 ## <u>1.About this namespace</u>

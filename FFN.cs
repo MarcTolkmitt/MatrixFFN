@@ -42,12 +42,7 @@ namespace MatrixFFN
         /// created on: 08.07.2023
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.7.1");
-        /// <summary>
-        /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
-        /// ( no clone for the speed ), then 'Train' must not write into it ( like 'FFN_ILGPU' ).
-        /// </summary>
-        bool netLayers0IsLocal = false;
+        public Version version = new("1.7.2");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -513,7 +508,6 @@ namespace MatrixFFN
             if (!name.Equals(fileName))
                 fileName = name;
             FreeBlockBuffers( );      // the buffers of 'TrainBlock' fit only the old layers ( 19.12.26 )
-            netLayers0IsLocal = false;      // the layers are loaded new
 
             using var reader = new BinaryReader( File.OpenRead( fileName ) );
             int tempInt;
@@ -903,14 +897,7 @@ namespace MatrixFFN
                 outputData = NormOutputArray(outputData);
             }
             // forward the data into the input layer
-            if ( netLayers0IsLocal )
-            {   // it points into the local data: a new matrix, the local data stay
-                netLayers[ 0 ] = Matrix.FromArray( inputData );
-                netLayers0IsLocal = false;
-
-            }   // end: it points into the local data
-            else
-                Matrix.FromArray( inputData, netLayers[ 0 ] );
+            netLayers[0] = Matrix.FromArray(inputData);
             Matrix.Transpose(netLayers[0], netLayersT[0]);
             // now the forward step as loop over the layers starts
             for (int pos = 0; pos < (layersNo - 1); pos++)
@@ -923,7 +910,7 @@ namespace MatrixFFN
 
             }
             // the output data for the error correction
-            Matrix.FromArrayTranspose( outputData, targetT );
+            targetT = Matrix.FromArrayTranspose(outputData);
 
             // first loop is writing the errors into 'gradientT'
             for (int pos = (layersNo - 1); pos > 0; pos--)
@@ -991,7 +978,6 @@ namespace MatrixFFN
 
             // forward the data into the input layer
             netLayers[ 0 ] = (Matrix)localNetLayers0[ sampleN ];
-            netLayers0IsLocal = true;
             // no clone needed for the speed
             Matrix.Transpose( localNetLayers0[ sampleN ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
