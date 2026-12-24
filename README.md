@@ -7,7 +7,7 @@ The base of this library are its matrix classes, and each of them can be used al
 - **'MatrixILGPU'** with ILGPU ( graphics card with CUDA or OpenCL, or the CPU accelerator ),
 - **'MatrixDX'** with DirectX 12 ( every graphics card under Windows, or WARP, the software device of Windows ).
 
-They have the same functions in the same three ways ( on the matrix itself, static with a returned new matrix, static into a given target for the best speed ) and give the same results, bit for bit; only the sigmoid of 'MatrixDX' differs from `Math.Exp` by at most 3 units in the last place ( appendix ). The networks **'FFN'**, **'FFN_ILGPU'** and **'FFN_DX'** are examples of use built on them, one per matrix class. The matrix classes and their helpers are listed in chapter 5, the toolbox.
+They have the same functions in the same three ways ( on the matrix itself, static with a returned new matrix, static into a given target for the best speed ) and give the same results, bit for bit; only the sigmoid of 'MatrixDX' differs from `Math.Exp` by at most 3 units in the last place, and `MS_Sum` of 'MatrixILGPU' adds in no fixed order, so its last digits can differ ( appendix ). The networks **'FFN'**, **'FFN_ILGPU'** and **'FFN_DX'** are examples of use built on them, one per matrix class. The matrix classes and their helpers are listed in chapter 5, the toolbox.
 
 **MatrixFFN is a use case for 'Matrix' and for C#.** 'Matrix' and 'FFN' are the originals, the model for everything else. Every other class is a variant that stays as close to its model as possible:
 
@@ -926,6 +926,31 @@ Tested with the console program of 1.11.1, now with a part for `InitLocalData`:
 
 Not covered: the windows were not clicked, no graphics card, the way over Excel.
 
+#### `MS_Sum` of the three matrix classes, the variants checked against their model ( package 1.11.9, 24.12.2026 )
+
+The same random values from -1 to 1 in 'Matrix', 'MatrixILGPU' and 'MatrixDX', then `MS_Sum`. 'MatrixDX' adds in the order of 'Matrix', 'MatrixILGPU' lets every thread add with `Atomic.Add`, in no fixed order. Measured once on the CPU accelerator and WARP, once on a NVIDIA RTX 5060 Ti ( CUDA and DirectX 12 ):
+
+| Size | 'MatrixDX' against 'Matrix' | 'MatrixILGPU' against 'Matrix', relative ( CPU accelerator / RTX ) |
+|-|-|-|
+| 3x3 | bit-identical | 0 / 0 |
+| 100x100 | bit-identical | 1.2e-15 / 2.5e-15 |
+| 500x500 | bit-identical | 1.6e-15 / 2.0e-16 |
+| counter-check: one value changed | another sum | - |
+
+So 'MatrixILGPU' gives the sum to the rounding of `double`, not bit for bit; the networks are not touched by that, their comparison runs over the error per pattern ( table "Regression" ).
+
+For the comparison of the variants with their model there is now a console program ( outside the package ): it replaces the class names of the variant in a copy, compares line by line without white space and reports every difference that is not in a list of intended differences ( device, synchronization, `Dispose( )`, kernels ). Ten pairs: 'FFN', 'Matrix', 'DataNet', 'FFN_Window' and its XAML, each against the ILGPU and the DX variant.
+
+| Case | Result |
+|-|-|
+| package 1.11.8 against its own list | 2819 differences, none new, none gone |
+| counter-check: a comment of 'FFN_ILGPU' changed in a copy | the changed line, as removed and as added |
+| counter-check: the block size 4096 of 'FFN_DX_Window' changed in a copy | the two lines of 4096 gone from the list |
+
+All tests of the console program of 1.11.8 ran again, also on the RTX: 73 of 73.
+
+Not covered: the windows were not clicked, the way over Excel, the Intel Arc.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -1002,3 +1027,4 @@ Not covered: the windows were not clicked, no graphics card, the way over Excel.
 | 24.12.2026 | `1b2fb95` | README: the first chapter as plain text, each network with its own window class |
 | 24.12.2026 | `e2725a0` | package 1.11.6: several 'FFN_Window' in the demo, each with its own network ( "Several 'FFN_Window'", not clicked ) |
 | 24.12.2026 | `c702160` | package 1.11.7: names and texts of the variants as in their model |
+| 24.12.2026 | `5fdbd36` | package 1.11.8: the variants in the form of their model, `InitLocalData` tested ( "The variants in the form of their model" ) |
