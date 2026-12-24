@@ -9,30 +9,13 @@
 
 They have the same functions in the same three ways ( on the matrix itself, static with a returned new matrix, static into a given target for the best speed ) and give the same results, bit for bit; only the sigmoid of 'MatrixDX' differs from `Math.Exp` by at most 3 units in the last place ( appendix ). The networks **'FFN'**, **'FFN_ILGPU'** and **'FFN_DX'** are examples of use built on them, one per matrix class. The matrix classes and their helpers are listed in chapter 5, the toolbox.
 
-**Update 24.12.2026 ( package 1.11.0 ):** how to read this library: **MatrixFFN is a use case for 'Matrix' and for C#.** 'Matrix' and 'FFN' are the originals, the model for everything else. Every other class is a variant that stays as close to its model as possible:
+**MatrixFFN is a use case for 'Matrix' and for C#.** 'Matrix' and 'FFN' are the originals, the model for everything else. Every other class is a variant that stays as close to its model as possible:
 
 - 'MatrixILGPU' and 'MatrixDX' have the functions of 'Matrix' with the same names, in the same three ways and with the same checks,
 - 'FFN_ILGPU' and 'FFN_DX' follow 'FFN' function by function; added is only what the device needs: the device itself, the synchronization of CPU-side and GPU-side and `Dispose( )`,
 - the three network windows are one window with three networks.
 
-So the network shows what the matrix classes are for, and the variants show how the same C# code moves from the CPU to ILGPU and to DirectX 12. Read 'FFN' first, then put a variant next to it: what differs is what the device needs. Measured on 24.12.2026 by comparing the source files after replacing the class names: 'FFN_DX' differs from 'FFN_ILGPU' only in the type of the device, the version and comments, and so does the 'FFN_DX_Window' from the 'FFN_ILGPU_Window'.
-
-**Update 24.12.2026 ( package 1.11.1 ):** found while comparing, corrected in the model and in its variants alike:
-
-- `ToString( )` of the three networks starts with its separator line again ( it was overwritten ),
-- `Predict_LocalData`, `Train_LocalData` and `Fit_LocalData` say with an `ArgumentException`, if no data are loaded or the number is outside of them ( before: `NullReferenceException` or `IndexOutOfRangeException` ),
-- `FromArray( doubles, target )` of the three matrix classes refuses a target with Y-size 0,
-- `PartArray` uses LINQ in all three networks,
-- the 'FFN_ILGPU_Window' and the 'FFN_DX_Window' set "epochs" from the layers of the network like the 'FFN_Window' ( 250, from three hidden layers on 2500 ),
-- 'MatrixILGPU' 1.6.0: a copy constructor like 'Matrix' and 'MatrixDX'; the kernels are loaded in one place ( `LoadKernels` ) instead of in every constructor; `AddMatrix( m1, m2, target )` is the function itself, `AddMatrix_target` stays as its older name.
-
-Tested with 53 checks against the built package on the CPU accelerator of ILGPU and on WARP ( counter-check: the same test against the state before fails with 27 errors ). Not tested: the two windows by click, a real graphics card.
-
-**Update 24.12.2026 ( package 1.11.2 ):** `FFN.Train` writes the pattern into the matrices it already has ( `FromArray( inputData, netLayers[ 0 ] )`, `FromArrayTranspose( outputData, targetT )` ) instead of creating two new ones per pattern. After `Train_LocalData` the input layer points into the local data, there `Train` takes a new matrix once, so the local data stay ( field `netLayers0IsLocal`, like in 'FFN_ILGPU' and 'FFN_DX' ). Tested with 4 more checks ( 57 in all ); counter-check: without the field 3 of them fail. The speed is not measured, the GPU variants are unchanged here.
-
-**Update 24.12.2026 ( package 1.11.3 ):** the change of 1.11.2 is taken back, `FFN.Train` creates its two matrices per pattern again as before. The field was only needed for a 'Train' after a 'Train_LocalData' on the same network, and the gain was not measured.
-
-
+So the network shows what the matrix classes are for, and the variants show how the same C# code moves from the CPU to ILGPU and to DirectX 12. Read 'FFN' first, then put a variant next to it: what differs is what the device needs. How close the variants are to their model is measured in the appendix ( "The variants against their model" ).
 
 ## <u>1.About this namespace</u>
 
@@ -860,6 +843,44 @@ Clicked in a test program built against the package, the window outside the scre
 
 Not covered: the real right click and the drag of the 3D surface with the mouse ( the menu was filled and its items clicked by the test ); the views in the window with data loaded from Excel ( given to the chart directly in the test ); several outputs.
 
+#### The variants against their model ( package 1.11.1, 24.12.2026 )
+
+The whole project was read against its model: 'Matrix' and 'FFN' on one side, each variant on the other. For the comparison the class names in copies of the source files were replaced, so that only real differences are left:
+
+| Pair | What differs |
+|-|-|
+| 'FFN_DX' against 'FFN_ILGPU', 'DataNetDX' against 'DataNetILGPU', 'FFN_DX_Window' against 'FFN_ILGPU_Window' | the type of the device, the version, comments |
+| 'FFN_ILGPU' against 'FFN' | the device, the synchronization of CPU-side and GPU-side, `Dispose( )` |
+| 'FFN_ILGPU_Window' against 'FFN_Window' | an own device and network per window, the closing with `Dispose( )` after the running work |
+| the three XAML files | the version and the fastest block size in the list |
+
+What was found on the way is corrected in the model and in its variants alike:
+
+| Where | Before | Since 1.11.1 |
+|-|-|-|
+| `ToString( )` of the three networks | the separator line at the start was overwritten | it starts with the separator line |
+| `Predict_LocalData`, `Train_LocalData`, `Fit_LocalData` of the three networks | without loaded data a `NullReferenceException`, with a number outside of the data an `IndexOutOfRangeException` | an `ArgumentException` that says what is missing |
+| `FromArray( doubles, target )` of the three matrix classes | a target with Y-size 0 gave an `IndexOutOfRangeException` | an `ArgumentException` |
+| `PartArray` | a loop in 'FFN', LINQ in the two variants | LINQ in all three |
+| "epochs" in the 'FFN_ILGPU_Window' and the 'FFN_DX_Window' | fixed | set from the layers of the network like in the 'FFN_Window' ( 250, from three hidden layers on 2500 ) |
+| 'MatrixILGPU' | the loading of the kernels stood in every constructor, no copy constructor | one function `LoadKernels`, a copy constructor like 'Matrix' and 'MatrixDX'; `AddMatrix( m1, m2, target )` is the function itself, `AddMatrix_target` stays as its older name |
+
+Tested with a console program built against the package, ILGPU on its CPU accelerator and DirectX 12 on WARP:
+
+| Case | Result |
+|-|-|
+| `ToString( )` of the three networks | 3 of 3 |
+| the functions on local data without data, with a number outside, loaded but not prepared; counter-check with data | 30 of 30 |
+| `FromArray` into a target with Y-size 0 and with a wrong X-size; counter-check with Y-size 1, the GPU-side calculates with it | 7 of 7 |
+| `Train` after `Train_LocalData` leaves the local data as they are | 4 of 4 |
+| `PartArray` of the three networks | 3 of 3 |
+| 'MatrixILGPU': all constructors calculate, the copy has its own data on both sides, both names of `AddMatrix` give the same | 10 of 10 |
+| counter-check: the same test against the package before | 27 errors |
+
+Not covered: the two windows were not clicked, no graphics card, the way over Excel. `PartArray` with data shorter than both parts together now gives a shorter field instead of an `IndexOutOfRangeException` ( like the variants did before ); that case is not in the test.
+
+Package 1.11.2 let `FFN.Train` write into the matrices it already has instead of creating two per pattern; 1.11.3 took that back, because it needed an extra field only for a `Train` after a `Train_LocalData`, and the gain was not measured.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -930,4 +951,6 @@ Not covered: the real right click and the drag of the 3D surface with the mouse 
 | 19.12.2026 | `0844b2c` | README: package 1.7.4 measured, built from `32141b5`, with four broken copies; all block sizes, charts drawn with PowerPoint |
 | 19.12.2026 | `2e216e3` | README: chain equations ( 22 Excel data sets ) loaded and learned with package 1.7.4, built from `0844b2c`; all three networks equal |
 | 20.12.2026 | `a4d6358` | package 1.8.1: block size list in the three windows, starting with 1; the zoom windows do not take the focus; README: small block sizes, the windows clicked, chain equations between the integers and with hidden layers per factor x. Package 1.8.2: views of the value chart for more inputs ( right mouse button ), clicked, with a broken copy as counter-check |
+| 24.12.2026 | `c791fd1` | package 1.11.1: the variants compared with their model, what was found corrected in all of them ( "The variants against their model" ); package 1.11.2: `FFN.Train` writes into its matrices |
+| 24.12.2026 | `5836988` | package 1.11.3: the change of 1.11.2 taken back |
 

@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.8.3 -->
+﻿<!-- MatrixFFN.csproj 1.8.4 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -15,7 +15,7 @@ The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( Di
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.11.3</Version>
+    <Version>1.11.4</Version>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>
