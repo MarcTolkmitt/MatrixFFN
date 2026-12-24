@@ -31,9 +31,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 06.07.2023
-        /// last edit: 18.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.4.0");
+        public Version version = new("1.5.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -191,8 +191,7 @@ namespace MatrixFFN.Tools
                 }
 
             }
-            else
-                text += "No data yet.\n";
+            else text += "No data yet.\n";
             return ( text );
 
         }   // end: ToString

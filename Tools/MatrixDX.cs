@@ -53,7 +53,7 @@ namespace MatrixFFN.Tools
         /// created on: 18.12.26
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("0.2.0");
+        public Version version = new("0.2.1");
 
         // -----------------------------------        the device ( like 'MatrixILGPU' )
 
@@ -412,7 +412,7 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Add the 'value' to each element
-        /// of the source 'MatrixDX'.
+        /// of the internal 'MatrixDX'.
         /// </summary>
         /// <param name="matrix">source</param>
         /// <param name="value">value to add</param>

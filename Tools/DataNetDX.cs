@@ -32,9 +32,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 18.12.26 ( from 'DataNetILGPU' 1.4.0 )
-        /// last edit: 18.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("0.1");
+        public Version version = new("0.2.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -192,8 +192,7 @@ namespace MatrixFFN.Tools
                 }
 
             }
-            else
-                text += "No data yet.\n";
+            else text += "No data yet.\n";
             return ( text );
 
         }   // end: ToString

@@ -14,12 +14,16 @@
    limitations under the License.
 ==================================================================== */
 
+
+// Ignore Spelling: FFN Nums
+
 using MatrixFFN.Tools;
-using DbaseFrame;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows;
+using DbaseFrame;
 
 namespace MatrixFFN
 {
@@ -39,7 +43,7 @@ namespace MatrixFFN
         /// created on: 12.09.2024
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.7.1");
+        public Version version = new("1.7.2");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -122,10 +126,11 @@ namespace MatrixFFN
         /// <summary>
         /// Parameter from the constructor.
         /// <para>
-        /// Ex.: 3 layers { 2, 4, 3 }  or 4 layers { 3, 4, 5, 2 }</para>
+        /// Ex.: 3 layers { 2, 4, 3 }  or 4 layers { 3, 4, 5, 2 }
+        /// </para>
         /// <para>
-        /// Important: first value is input layer, 
-        /// last value is output layer.
+        /// Important: first value is input layer,
+        /// last value is output layer
         /// </para>
         /// </summary>
         public int[] layersTopic;
@@ -156,7 +161,7 @@ namespace MatrixFFN
         /// </summary>
         public long epochsNumber;
         /// <summary>
-        /// 'Timestring' from 'stopWatchPredict'.
+        /// 'Time-string' from 'stopWatchPredict'.
         /// </summary>
         public string timePredict;
         /// <summary>
@@ -164,7 +169,7 @@ namespace MatrixFFN
         /// </summary>
         public StopWatch stopWatchPredict;
         /// <summary>
-        /// Timestring from 'stopWatchTrain'.
+        /// 'Time-string' from 'stopWatchTrain'.
         /// </summary>
         public string timeTrain;
         /// <summary>
@@ -172,7 +177,7 @@ namespace MatrixFFN
         /// </summary>
         public StopWatch stopWatchTrain;
         /// <summary>
-        /// Timestring from 'stopWatchFit'.
+        /// 'Time-string' from 'stopWatchFit'.
         /// </summary>
         public string timeFit = "";
         /// <summary>
@@ -258,7 +263,7 @@ namespace MatrixFFN
         {
             // ILGPU: the device of the network, before the first matrix
             accelerator = ( device == null ) ? MatrixILGPU.DefaultAccelerator( ) : MatrixILGPU.GetAccelerator( device.Value );
-            // simple initializations
+            // simple initiation
             layersTopic = (int[])layersIn;
             layersNo = layersTopic.Length;
             fileName = (string)name;
@@ -338,7 +343,7 @@ namespace MatrixFFN
         {
             // ILGPU: the device of the network, before the first matrix
             accelerator = ( device == null ) ? MatrixILGPU.DefaultAccelerator( ) : MatrixILGPU.GetAccelerator( device.Value );
-            // simple initializations
+            // simple initiation
             layersTopic = new int[ 1 ];
             layersNo = layersTopic.Length;
             fileName = (string)name;
@@ -708,7 +713,7 @@ namespace MatrixFFN
         /// Delivers via the 'DataNet' ( output ) the converted numbers.
         /// </summary>
         /// <param name="normedData">field of numbers ( whole layer )</param>
-        /// <returns>field with denormalized values</returns>
+        /// <returns>field with denormalised values</returns>
         public double[] DeNormOutputArray( double[] normedData )
         {
             if ( normedData.Length != layersTopic[ layersNo - 1 ] )
@@ -940,7 +945,8 @@ namespace MatrixFFN
             // now the forward step as loop over the layers starts
             for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
             {   // from here we can target for the speed
-                MatrixILGPU.Multiply( weights[ pos ], netLayersT[ pos ], netLayersT[ pos + 1 ] );
+                MatrixILGPU.Multiply( weights[ pos ], netLayersT[ pos ],
+                    netLayersT[ pos + 1 ] );
                 netLayersT[ pos + 1 ].AddMatrix( biasT[ pos + 1 ] );
                 netLayersT[ pos + 1 ].ToSigmoid();
                 MatrixILGPU.Transpose( netLayersT[ pos + 1 ], netLayers[ pos + 1 ] );
@@ -962,8 +968,8 @@ namespace MatrixFFN
                 // 'gradientT' will have it all
                 MatrixILGPU.DeriveSigmoid( netLayersT[ pos ], gradientT[ pos ] );
                 gradientT[ pos ].MultiplySameSize( layersErrorT[ pos ] );
-                // concerning 'DataNet': it is changing the learn rates and
-                // coming evaluated from both sides ( input/output layer ) is
+                // concerning 'DataNet': it is changing the learn rates and is
+                // coming evaluated from both sides ( input/output layer )
                 // towards the hidden layers
                 gradientT[ pos ].MultiplySameSize( learnRateT[ pos ] );
                 if ( normalizeData )
@@ -1020,12 +1026,13 @@ namespace MatrixFFN
                 netLayers[ 0 ].Dispose( );
             netLayers[ 0 ] = (MatrixILGPU)localNetLayers0[ sampleN ];
             netLayers0IsLocal = true;
-            // no clone is needed for speed
+            // no clone needed for the speed
             MatrixILGPU.Transpose( localNetLayers0[ sampleN ], netLayersT[ 0 ] );
             // now the forward step as loop over the layers starts
             for ( int pos = 0; pos < ( layersNo - 1 ); pos++ )
             {   // from here we can target for the speed
-                MatrixILGPU.Multiply( weights[ pos ], netLayersT[ pos ], netLayersT[ pos + 1 ] );
+                MatrixILGPU.Multiply( weights[ pos ], netLayersT[ pos ],
+                    netLayersT[ pos + 1 ] );
                 netLayersT[ pos + 1 ].AddMatrix( biasT[ pos + 1 ] );
                 netLayersT[ pos + 1 ].ToSigmoid();
                 MatrixILGPU.Transpose( netLayersT[ pos + 1 ], netLayers[ pos + 1 ] );
@@ -1033,7 +1040,7 @@ namespace MatrixFFN
             }
             // the output data for the error correction
             // targetT = (MatrixILGPU)localtargetT[ sampleN ];
-            // no clone is needed for the speed
+            // no clone needed for the speed
 
             // first loop is writing the errors into 'gradientT'
             for ( int pos = ( layersNo - 1 ); pos > 0; pos-- )
@@ -1047,8 +1054,8 @@ namespace MatrixFFN
                 // 'gradientT' will have it all
                 MatrixILGPU.DeriveSigmoid( netLayersT[ pos ], gradientT[ pos ] );
                 gradientT[ pos ].MultiplySameSize( layersErrorT[ pos ] );
-                // concerning 'DataNet': it is changing the learn rates and
-                // coming evaluated from both sides ( input/output layer ) is
+                // concerning 'DataNet': it is changing the learn rates and is
+                // coming evaluated from both sides ( input/output layer )
                 // towards the hidden layers
                 gradientT[ pos ].MultiplySameSize( learnRateT[ pos ] );
                 if ( normalizeData )
@@ -1659,8 +1666,7 @@ namespace MatrixFFN
                     adaptLernRateOld = target;
 
                 }
-                else
-                    return;
+                else return;
 
             }
             else
@@ -1680,7 +1686,7 @@ namespace MatrixFFN
         }   // end: SetLearningRate
 
         /// <summary>
-        /// Helper function for the 'Font end' ( 'CanvasChart' ) to make the data
+        /// Helper function for the 'font end' ( 'CanvasChart' ) to make the data
         /// seen after loading .
         /// <para>
         /// From the layers field ( int[] ) a string representation
@@ -1748,18 +1754,20 @@ namespace MatrixFFN
             int sheetNumber = 0, bool useHeaders = true,
             int noOfInputs = 0, int noOfOutputs = 0 )
         {
+            bool ok = true;
             if ( fileName != "" )
                 myData = new ExcelInterop( fileName, true, useHeaders, true );
             else
                 myData = new ExcelInterop( "", false, useHeaders, true );
-            if ( !myData.workbookOpen )
-            {   // same as 'FFN': the dialog was canceled
+            ok = myData.workbookOpen;
+            if ( !ok )
+            {
                 myData.ExcelInteropQuit( );
                 // no 'MessageBox' here: the window shows one message, so they do not stack ( 17.12.26 )
                 return ( false );
 
-            }   // end: same as 'FFN': the dialog was canceled
-            string[] headers;
+            }
+            string[] headers = ["input", "output"];
             List<double[]> dataList;
             try
             {
@@ -1767,21 +1775,29 @@ namespace MatrixFFN
                     throw new ArgumentException(
                         $"FFN_ILGPU.LoadDataFromExcel: no sheet {sheetNumber}, Abort!" );
                 myData.ReadDoubles();
-                headers = myData.headers;
+                if ( useHeaders )
+                    headers = myData.headers;
                 myData.ConvertMultiDimArrayToList( myData.valuesDoubleArray, out dataList );
 
             }
             catch ( InvalidDataException ex )
-            {   // same exception as 'FFN'
+            {   // the window shows 'ArgumentException'
                 throw new ArgumentException( ex.Message, ex );
 
-            }   // end: same exception as 'FFN'
+            }   // end: the window shows 'ArgumentException'
             finally
             {   // otherwise Excel keeps running
                 myData.ExcelInteropQuit();
 
             }   // end: otherwise Excel keeps running
             double[][] doubles = dataList.ToArray();
+            /*
+            string message = $"doubles.Length: {doubles.Length}, "
+                + $"doubles[0].Length: {doubles[0].Length}, "
+                + $"doubles[0]: {doubles[..^1].ToString()}, "
+                + $"doubles[0][0]: {doubles[0][0]}, ";
+            //Message.Show( message );
+            */
             int ins = 0;
             int outs = 0;
             if ( useHeaders )
@@ -1810,13 +1826,15 @@ namespace MatrixFFN
                         $"FFN_ILGPU.LoadDataFromExcel: data row {row + 1} has {doubles[ row ].Length} values, the network needs {ins} inputs + {outs} outputs = {ins + outs}, Abort!",
                         "( doubles[ row ].Length != ins + outs )" );
 
-            //PartsNums( headers, ref ins, ref outs );
             localInputArrayField = new double[ doubles.Length ][];
             localOutputArrayField = new double[ doubles.Length ][];
             for ( int row = 0; row < doubles.Length; row++ )
+            {
                 PartArray( doubles[ row ], ins, outs,
                     ref localInputArrayField[ row ],
                     ref localOutputArrayField[ row ] );
+
+            }
             localIns = ins;
             localOuts = outs;
 
@@ -1835,10 +1853,6 @@ namespace MatrixFFN
             int dataLength = localInputArrayField.Length;
             if ( ( normalizeData ) && ( epochsNumber == 0 ) )
                 DataNetInit( localInputArrayField, localOutputArrayField );
-            localInputArrayFieldNormed =
-                    new double[ dataLength ][];
-            localOutputArrayFieldNormed =
-                    new double[ dataLength ][];
             // the old local matrices are freed, except the one 'netLayers[ 0 ]' still points to
             foreach ( MatrixILGPU old in localNetLayers0 )
                 if ( old != netLayers[ 0 ] )
@@ -1850,30 +1864,23 @@ namespace MatrixFFN
             localtargetT = new MatrixILGPU[ dataLength ];
 
             if ( normalizeData )
-            {   // prepare the normalized data
+            {   // prepare the normalized speed data
                 for ( int sampleN = 0; sampleN < dataLength; sampleN++ )
                 {
-
-                    localInputArrayFieldNormed[ sampleN ] =
-                        NormInputArray( localInputArrayField[ sampleN ] );
-                    localOutputArrayFieldNormed[ sampleN ] =
-                        NormOutputArray( localOutputArrayField[ sampleN ] );
-
-                }
-
-            }   // end: prepare the normalized data
-
-            for ( int sampleN = 0; sampleN < dataLength; sampleN++ )
-            {   // prepare the speed data
-                if ( normalizeData )
-                {
                     localNetLayers0[ sampleN ] =
-                        MatrixILGPU.FromArray( localInputArrayFieldNormed[ sampleN ], accelerator );
+                        MatrixILGPU.FromArray(
+                            NormInputArray( localInputArrayField[ sampleN ] ), accelerator );
                     localtargetT[ sampleN ] =
-                        MatrixILGPU.FromArrayTranspose( localOutputArrayFieldNormed[ sampleN ], accelerator );
+                        MatrixILGPU.FromArrayTranspose(
+                            NormOutputArray( localOutputArrayField[ sampleN ] ), accelerator );
 
                 }
-                else
+
+            }   // end: prepare the normalized speed data
+
+            if ( !normalizeData )
+            {   // prepare the speed data
+                for ( int sampleN = 0; sampleN < dataLength; sampleN++ )
                 {
                     localNetLayers0[ sampleN ] =
                         MatrixILGPU.FromArray( localInputArrayField[ sampleN ], accelerator );

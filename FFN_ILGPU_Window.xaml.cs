@@ -47,7 +47,12 @@ namespace MatrixFFN
         /// created on: 15.12.26
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("0.8.0");
+        public Version version = new("0.8.1");
+        /// <summary>
+        /// the file name of the network of this window, without the directory ( 17.12.26 ):
+        /// several windows can be open, each with its own network
+        /// </summary>
+        public string networkName;
         /// <summary>
         /// local FFN_ILGPU
         /// </summary>
@@ -116,10 +121,6 @@ namespace MatrixFFN
         /// the device of this window ( 17.12.26 ), null: 'MatrixILGPU.deviceChoice'
         /// </summary>
         DeviceChoice_ILGPU? deviceOfWindow;
-        /// <summary>
-        /// the file name of the network of this window, without the directory ( 17.12.26 )
-        /// </summary>
-        public string networkName;
         /// <summary>
         /// name and type of the device of the network
         /// </summary>
@@ -360,7 +361,7 @@ namespace MatrixFFN
             DisableUiDataset( );
             DisableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = true;
-            canvasChartWindow_Values.kindLocked = true;     // no 'Predict' from the views while learning ( 22.12.26, like 'FFN_Window' )
+            canvasChartWindow_Values.kindLocked = true;     // no 'Predict' from the views while learning ( 22.12.26 )
 
         }   // end: DisableUiAutomatic
 
@@ -394,7 +395,7 @@ namespace MatrixFFN
             canvasChartWindow_Values.titleText = titleText;
             canvasChartWindow_Values.DataAdd( xValues, yValues );
             canvasChartWindow_Values.DataAdd( xValues, predictArray );
-            // the views for more inputs ( right mouse button, 22.12.26 like 'FFN_Window' ) get all patterns and 'Predict'
+            // the views for more inputs ( right mouse button, 22.12.26 ) get all patterns and 'Predict'
             if ( datasetCheckLoad )
                 canvasChartWindow_Values.DataSetNetwork( network.localInputArrayField,
                     network.localOutputArrayField, network.Predict, textBoxShowIn, textBoxShowOut );

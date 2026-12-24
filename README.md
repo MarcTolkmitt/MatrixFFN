@@ -181,12 +181,12 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 | File | Class | What it does |
 |-|-|-|
 | `Matrix.cs` | 'Matrix' 1.4.0 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
-| `MatrixILGPU.cs` | 'MatrixILGPU' 1.6.1 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.6.2 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
 | `DeviceChoice_ILGPU.cs` | 'DeviceChoice_ILGPU' 0.2.0 | the choice of a device: `Auto` ( first GPU that can calculate in `double`, else the CPU ), `GPU` ( with `gpuNumber` among these GPUs, CUDA before OpenCL ) or `CPU`. As default for all ILGPU objects set it before the first one, e.g. `MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( DeviceKind.CPU );`; for one network give it to the constructor: `new FFN_ILGPU( layers, true, "cpu.network", new DeviceChoice_ILGPU( DeviceKind.CPU ) )` |
 | `Double_ILGPU.cs` | 'Double_ILGPU' 0.2.0 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add`. It can lie on a given accelerator |
 | `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.2.0 | the same for one `int`, e.g. for counters |
 | `String_ILGPU.cs` | 'String_ILGPU' 0.2.0 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
-| `MatrixDX.cs` | 'MatrixDX' 0.2.0 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
+| `MatrixDX.cs` | 'MatrixDX' 0.2.1 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
 | `MatrixDX.hlsl` | 0.1.1 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL |
 | `AcceleratorDX.cs` | 'AcceleratorDX' 0.1.1 | the Direct3D 12 device of 'MatrixDX': buffers, one recorded command list, run and wait; `AcceleratorDX.Adapters( )` lists the graphics cards ( with or without `double` ) and WARP |
 | `DeviceChoice_DX.cs` | 'DeviceChoice_DX' 0.1 | the choice of the device for 'MatrixDX': `Auto` ( first graphics card with `double`, else WARP ), `GPU` ( with `gpuNumber` ) or `CPU` ( WARP ) |
@@ -205,9 +205,9 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
 | File | Class | What it does |
 |-|-|-|
 | `Pattern.cs` | 'Pattern' 1.1.0 | normalizes one feature onto [ 0.25, 0.75 ] inside the sigmoid range and back, so the network can still correct errors at the edges |
-| `DataNet.cs` | 'DataNet' 1.2.0 | one 'Pattern' per feature of the input resp. output layer: normalizes whole datasets for 'FFN' forwards and back, saved with the network |
-| `DataNetILGPU.cs` | 'DataNetILGPU' 1.4.0 | the same for 'FFN_ILGPU'; keeps the matrix of its last `DataNetInit` and frees it with `Dispose( )` |
-| `DataNetDX.cs` | 'DataNetDX' 0.1 | the same for 'FFN_DX', with a 'MatrixDX' |
+| `DataNet.cs` | 'DataNet' 1.3.0 | one 'Pattern' per feature of the input resp. output layer: normalizes whole datasets for 'FFN' forwards and back, saved with the network |
+| `DataNetILGPU.cs` | 'DataNetILGPU' 1.5.0 | the same for 'FFN_ILGPU'; keeps the matrix of its last `DataNetInit` and frees it with `Dispose( )` |
+| `DataNetDX.cs` | 'DataNetDX' 0.2.0 | the same for 'FFN_DX', with a 'MatrixDX' |
 
 #### <u>5.3 The display and helpers</u>
 
@@ -899,6 +899,33 @@ For that the 'FFN_Window' has a second constructor with the name of its network 
 
 Not covered: this was built without warnings and the code read, but the windows were not clicked.
 
+#### The variants in the form of their model ( package 1.11.8, 24.12.2026 )
+
+'Matrix' and 'FFN' were written first, the variants followed later and were not always brought along. In 1.11.8 every variant was compared again with its model, the class names replaced in copies, and everything that the device does not need was written as in the model:
+
+| Where | Before | Since 1.11.8 |
+|-|-|-|
+| `InitLocalData` of 'FFN_ILGPU' and 'FFN_DX' | the normalized data first in two extra fields, then one loop with a branch per pattern | as in 'FFN': one block for normalized and one for raw data, `NormInputArray` / `NormOutputArray` inside `FromArray`; the old local matrices are still freed first |
+| `LoadDataFromExcel` of 'FFN_ILGPU' and 'FFN_DX' | the headers were always taken, other comments | as in 'FFN': the headers only with `useHeaders`, otherwise "input" / "output" |
+| head, usings and comments of 'FFN_ILGPU' and 'FFN_DX' | other order of the usings, other wording in some comments | as in 'FFN'; only the device, the synchronization and `Dispose( )` differ |
+| `MS_Sum` of 'MatrixILGPU' | parameter `matrixILGPU` | `matrix`, as in 'Matrix' and 'MatrixDX' |
+| exceptions of `Multiply` in 'MatrixILGPU' | own wording of the condition | the text of 'Matrix' |
+| `DataNetILGPU`, `DataNetDX` | `else` on two lines | as in 'DataNet' |
+| 'FFN_ILGPU_Window', 'FFN_DX_Window' | the field `networkName` further down | after the version, as in 'FFN_Window' |
+
+Kept on purpose, because the device needs it: the device and its choice, the GPU-side with its synchronization, `Dispose( )` and the freeing of GPU buffers, `netLayers0IsLocal` in the two variants, the kernels of 'MatrixILGPU' and 'MatrixDX', the closing of the variant windows with `Dispose( )` after the running work, and the fastest block size in the lists of the windows ( measured per device ). `MatrixILGPU.AddMatrix_target` stays as the older name of `AddMatrix( m1, m2, target )`, and `MatrixILGPU.SubtractScalar` uses the kernel of `AddScalar` with `-value` ( bitwise the same in `double` ).
+
+Tested with the console program of 1.11.1, now with a part for `InitLocalData`:
+
+| Case | Result |
+|-|-|
+| the tests of 1.11.1 | 57 of 57 |
+| `InitLocalData` of the three networks, normalized and raw: the local matrices are the data | 6 of 6 |
+| counter-check: the normalization changes the values | 3 of 3 |
+| counter-check: a broken copy of 'FFN_ILGPU' that does not normalize the inputs | 1 error, the normalized case of 'FFN_ILGPU' |
+
+Not covered: the windows were not clicked, no graphics card, the way over Excel.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -974,3 +1001,4 @@ Not covered: this was built without warnings and the code read, but the windows 
 | 24.12.2026 | `3b07f09` | README: notes of the day moved from the start into the appendix ( "The variants against their model" ) |
 | 24.12.2026 | `1b2fb95` | README: the first chapter as plain text, each network with its own window class |
 | 24.12.2026 | `e2725a0` | package 1.11.6: several 'FFN_Window' in the demo, each with its own network ( "Several 'FFN_Window'", not clicked ) |
+| 24.12.2026 | `c702160` | package 1.11.7: names and texts of the variants as in their model |

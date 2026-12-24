@@ -47,7 +47,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.6.1");
+        public Version version = new("1.6.2");
 
         /// <summary>
         /// ILGPU: working process on the device, lifetime is given from the 'Device' ( 'GarbageCollector' ).
@@ -676,7 +676,7 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
         /// <param name="gpuMat">GPU's dataIL</param>
         /// <param name="value">one Scalar</param>
         static void AddScalar_instance_Kernel(
@@ -720,7 +720,7 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
         /// <param name="gpuMat">GPU's dataIL</param>
         /// <param name="value">one scalar</param>
         /// <param name="resMat">result GPU's dataIL</param>
@@ -794,7 +794,7 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
         /// <param name="intern">the internal ones 'dataIL'</param>
         /// <param name="source">source 'dataIL'</param>
         public static void AddMatrix_instance_Kernel(
@@ -843,7 +843,7 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
         /// <param name="source1">source 'MatrixILGPU' 1</param>
         /// <param name="source2">source 'MatrixILGPU' 2</param>
         /// <param name="target">target 'MatrixILGPU'</param>
@@ -1018,7 +1018,7 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
         /// <param name="intern">internal's 'dataIL'</param>
         /// <param name="source">source's 'dataIL'</param>
         public static void SubtractMatrix_instance_Kernel(
@@ -1068,9 +1068,9 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
         /// <param name="source1">'dataIL' 1</param>
-        /// <param name="source2">dataIL' 2</param>
+        /// <param name="source2">'dataIL' 2</param>
         /// <param name="target">target's 'dataIL'</param>
         public static void SubtractMatrix_static_Kernel(
                 Index2D index,
@@ -1083,7 +1083,7 @@ namespace MatrixFFN.Tools
                         source1[ index.X, index.Y ] -
                         source2[ index.X, index.Y ];
 
-        }   // end:Subtract_MatrixKernel
+        }   // end: SubtractMatrix_static_Kernel
 
         /// <summary>
         /// <para>
@@ -1093,9 +1093,9 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: Subtraction of two 'MatrixILGPU's.
         /// </summary>
-        /// <param name="m1">'dataIL' 1</param>
-        /// <param name="m2">'dataIL' 2</param>
-        /// <param name="target">target 'dataIL'</param>
+        /// <param name="m1">'MatrixILGPU' 1</param>
+        /// <param name="m2">'MatrixILGPU' 2</param>
+        /// <param name="target">target 'MatrixILGPU'</param>
         public static void SubtractMatrix( MatrixILGPU m1, MatrixILGPU m2, MatrixILGPU target )
         {
             CheckDisposed( m1, m2, target );
@@ -1126,8 +1126,8 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// ILGPU: kernel for the function
         /// </summary>
-        /// <param name="index">"2D-position in the 'MatrixILGPU'</param>
-        /// <param name="source">´source 'dataIL'</param>
+        /// <param name="index">2D-position in the 'MatrixILGPU'</param>
+        /// <param name="source">source 'dataIL'</param>
         /// <param name="target">target 'dataIL'</param>
         public static void Transpose_static_Kernel(
                 Index2D index,
@@ -1173,8 +1173,8 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: Transposes the 'MatrixILGPU'.
         /// </summary>
-        /// <param name="source">input 'MatrixILGPU'</param>
-        /// <param name="target">'MatrixILGPU' [ m.sizeY, m.sizeX ]</param>
+        /// <param name="source">source 'MatrixILGPU'</param>
+        /// <param name="target">target 'MatrixILGPU' [ m.sizeY, m.sizeX ]</param>
         public static void Transpose( MatrixILGPU source, MatrixILGPU target )
         {
             CheckDisposed( source, target );
@@ -1465,7 +1465,7 @@ namespace MatrixFFN.Tools
             if ( m1.sizeX != m2.sizeY )
                 throw new ArgumentException(
                     "MatrixILGPU.Multiply: relational side of both 'MatrixILGPU's must be the same, Abort!",
-                        "m1.sizeX != m2.sizeY" );
+                        "(m1.sizeX != m2.sizeY)" );
  
             MatrixILGPU target = new( m1.accelerator, m2.sizeX, m1.sizeY, 0);
 
@@ -1540,7 +1540,9 @@ namespace MatrixFFN.Tools
             if ( !weiter )
                 throw new ArgumentException(
                     "MatrixILGPU.Multiply: relational side of the three 'MatrixILGPU's must be the same, Abort!",
-                        "( m1.sizeX != m2.sizeY ) || ( target.sizeX != m2.sizeX ) || ( target.sizeY != m1.sizeY )" );
+                    "(m1.sizeX != m2.sizeY)\r\n" +
+                    "|| (target.sizeX != m2.sizeX)\r\n" +
+                    "|| (target.sizeY != m1.sizeY)" );
             // the target would overwrite values that are still needed
             if ( ReferenceEquals( target, m1 ) || ReferenceEquals( target, m2 ) )
                 throw new ArgumentException(
@@ -1815,13 +1817,13 @@ namespace MatrixFFN.Tools
         /// in terms of content: Root out of the elemental's sum ( mean square sum ) 
         /// for the error calculation.
         /// </summary>
-        /// <param name="matrixILGPU">source 'MatrixILGPU'</param>
+        /// <param name="matrix">source 'MatrixILGPU'</param>
         /// <returns>the absolute value of the error</returns>
 
-        public static double MS_Sum( MatrixILGPU matrixILGPU )
+        public static double MS_Sum( MatrixILGPU matrix )
         {
             // the instance function calls the kernel and takes the root
-            double sum = matrixILGPU.MS_Sum( );
+            double sum = matrix.MS_Sum( );
 
             return ( sum );
 
@@ -1837,12 +1839,12 @@ namespace MatrixFFN.Tools
         /// for the error calculation.
         /// Delivered to the target ( best speed ).
         /// </summary>
-        /// <param name="matrixILGPU">source 'MatrixILGPU'</param>
+        /// <param name="matrix">source 'MatrixILGPU'</param>
         /// <param name="sum">the result</param>
-        public static void MS_Sum( MatrixILGPU matrixILGPU, out double sum )
+        public static void MS_Sum( MatrixILGPU matrix, out double sum )
         {
             // see above: the instance function calls the kernel and takes the root
-            double tempSum = matrixILGPU.MS_Sum( );
+            double tempSum = matrix.MS_Sum( );
             sum = tempSum;
 
         }   // end: MS_Sum
@@ -1858,22 +1860,22 @@ namespace MatrixFFN.Tools
         /// Delivered to the target number ( best speed: create it once, use it again ).
         /// Afterwards CPU-side and GPU-side of the target hold the root.
         /// </summary>
-        /// <param name="matrixILGPU">source 'MatrixILGPU'</param>
+        /// <param name="matrix">source 'MatrixILGPU'</param>
         /// <param name="target">target 'Double_ILGPU' for the result</param>
-        public static void MS_Sum( MatrixILGPU matrixILGPU, Double_ILGPU target )
+        public static void MS_Sum( MatrixILGPU matrix, Double_ILGPU target )
         {
-            CheckDisposed( matrixILGPU );
-            if ( target.acceleratorUsed != matrixILGPU.accelerator )
+            CheckDisposed( matrix );
+            if ( target.acceleratorUsed != matrix.accelerator )
                 throw new InvalidOperationException(
-                    $"MatrixILGPU.MS_Sum: the target number is on another device ( '{target.acceleratorUsed.Name}', the matrix on '{matrixILGPU.accelerator.Name}' ), Abort!" );
+                    $"MatrixILGPU.MS_Sum: the target number is on another device ( '{target.acceleratorUsed.Name}', the matrix on '{matrix.accelerator.Name}' ), Abort!" );
             // the sum starts with 0 on the GPU
             target.value = 0;
             target.SynchronizeGPU( );
-            if ( matrixILGPU.dataIl.Length > 0 )
+            if ( matrix.dataIl.Length > 0 )
             {   // every thread adds its square ( 'Atomic.Add' in the kernel ); no elements: no kernel, the sum stays 0
-                matrixILGPU.actionMeanSquare_any(
-                    matrixILGPU.dataIl.Extent.ToIntIndex(),
-                    matrixILGPU.dataIl,
+                matrix.actionMeanSquare_any(
+                    matrix.dataIl.Extent.ToIntIndex(),
+                    matrix.dataIl,
                     target.View );
             }   // end: every thread adds its square
             // the root of the sum on the CPU, then both sides hold it

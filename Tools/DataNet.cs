@@ -31,9 +31,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 06.07.2023
-        /// last edit: 18.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.2.0");
+        public Version version = new("1.3.0");
         /// <summary>
         /// one pattern for every feature ( node )
         /// </summary>
@@ -248,7 +248,7 @@ namespace MatrixFFN.Tools
 
         }   // end: LoadDataFromReader
 
-    }   // end: class DatenNetz
+    }   // end: class DataNet
 
 }   // end: namespace MatrixFFN.Tools
 
