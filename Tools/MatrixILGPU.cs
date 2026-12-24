@@ -47,7 +47,7 @@ namespace MatrixFFN.Tools
         /// created on: 19.08.2024
         /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.6.2");
+        public Version version = new("1.6.3");
 
         /// <summary>
         /// ILGPU: working process on the device, lifetime is given from the 'Device' ( 'GarbageCollector' ).
@@ -898,19 +898,6 @@ namespace MatrixFFN.Tools
                 target.dataIl );
 
         }   // end: AddMatrix
-
-        /// <summary>
-        /// Same as 'AddMatrix( m1, m2, target )': the older name, kept for programs that use it
-        /// ( 24.12.26: the function itself has the name of 'Matrix' now ).
-        /// </summary>
-        /// <param name="m1">'MatrixILGPU' 1</param>
-        /// <param name="m2">'MatrixILGPU' 2</param>
-        /// <param name="target">target 'MatrixILGPU'</param>
-        public static void AddMatrix_target( MatrixILGPU m1, MatrixILGPU m2, MatrixILGPU target )
-        {
-            AddMatrix( m1, m2, target );
-
-        }   // end: AddMatrix_target
 
         // ------------------------------------------------        the SUBTRACTS
 
