@@ -9,6 +9,27 @@
 
 They have the same functions in the same three ways ( on the matrix itself, static with a returned new matrix, static into a given target for the best speed ) and give the same results, bit for bit; only the sigmoid of 'MatrixDX' differs from `Math.Exp` by at most 3 units in the last place ( appendix ). The networks **'FFN'**, **'FFN_ILGPU'** and **'FFN_DX'** are examples of use built on them, one per matrix class. The matrix classes and their helpers are listed in chapter 5, the toolbox.
 
+**Update 24.12.2026 ( package 1.11.0 ):** how to read this library: **MatrixFFN is a use case for 'Matrix' and for C#.** 'Matrix' and 'FFN' are the originals, the model for everything else. Every other class is a variant that stays as close to its model as possible:
+
+- 'MatrixILGPU' and 'MatrixDX' have the functions of 'Matrix' with the same names, in the same three ways and with the same checks,
+- 'FFN_ILGPU' and 'FFN_DX' follow 'FFN' function by function; added is only what the device needs: the device itself, the synchronization of CPU-side and GPU-side and `Dispose( )`,
+- the three network windows are one window with three networks.
+
+So the network shows what the matrix classes are for, and the variants show how the same C# code moves from the CPU to ILGPU and to DirectX 12. Read 'FFN' first, then put a variant next to it: what differs is what the device needs. Measured on 24.12.2026 by comparing the source files after replacing the class names: 'FFN_DX' differs from 'FFN_ILGPU' only in the type of the device, the version and comments, and so does the 'FFN_DX_Window' from the 'FFN_ILGPU_Window'.
+
+**Update 24.12.2026 ( package 1.11.1 ):** found while comparing, corrected in the model and in its variants alike:
+
+- `ToString( )` of the three networks starts with its separator line again ( it was overwritten ),
+- `Predict_LocalData`, `Train_LocalData` and `Fit_LocalData` say with an `ArgumentException`, if no data are loaded or the number is outside of them ( before: `NullReferenceException` or `IndexOutOfRangeException` ),
+- `FromArray( doubles, target )` of the three matrix classes refuses a target with Y-size 0,
+- `PartArray` uses LINQ in all three networks,
+- the 'FFN_ILGPU_Window' and the 'FFN_DX_Window' set "epochs" from the layers of the network like the 'FFN_Window' ( 250, from three hidden layers on 2500 ),
+- 'MatrixILGPU' 1.6.0: a copy constructor like 'Matrix' and 'MatrixDX'; the kernels are loaded in one place ( `LoadKernels` ) instead of in every constructor; `AddMatrix( m1, m2, target )` is the function itself, `AddMatrix_target` stays as its older name.
+
+Tested with 53 checks against the built package on the CPU accelerator of ILGPU and on WARP ( counter-check: the same test against the state before fails with 27 errors ). Not tested: the two windows by click, a real graphics card.
+
+**Update 24.12.2026 ( package 1.11.2 ):** `FFN.Train` writes the pattern into the matrices it already has ( `FromArray( inputData, netLayers[ 0 ] )`, `FromArrayTranspose( outputData, targetT )` ) instead of creating two new ones per pattern. After `Train_LocalData` the input layer points into the local data, there `Train` takes a new matrix once, so the local data stay ( field `netLayers0IsLocal`, like in 'FFN_ILGPU' and 'FFN_DX' ). Tested with 4 more checks ( 57 in all ); counter-check: without the field 3 of them fail. The speed is not measured, the GPU variants are unchanged here.
+
 
 
 ## <u>1.About this namespace</u>
@@ -172,13 +193,13 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 
 | File | Class | What it does |
 |-|-|-|
-| `Matrix.cs` | 'Matrix' 1.3.1 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
-| `MatrixILGPU.cs` | 'MatrixILGPU' 1.4.1 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
+| `Matrix.cs` | 'Matrix' 1.4.0 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.6.0 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
 | `DeviceChoice_ILGPU.cs` | 'DeviceChoice_ILGPU' 0.2.0 | the choice of a device: `Auto` ( first GPU that can calculate in `double`, else the CPU ), `GPU` ( with `gpuNumber` among these GPUs, CUDA before OpenCL ) or `CPU`. As default for all ILGPU objects set it before the first one, e.g. `MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( DeviceKind.CPU );`; for one network give it to the constructor: `new FFN_ILGPU( layers, true, "cpu.network", new DeviceChoice_ILGPU( DeviceKind.CPU ) )` |
 | `Double_ILGPU.cs` | 'Double_ILGPU' 0.2.0 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add`. It can lie on a given accelerator |
 | `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.2.0 | the same for one `int`, e.g. for counters |
 | `String_ILGPU.cs` | 'String_ILGPU' 0.2.0 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
-| `MatrixDX.cs` | 'MatrixDX' 0.1.1 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
+| `MatrixDX.cs` | 'MatrixDX' 0.2.0 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
 | `MatrixDX.hlsl` | 0.1.1 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL |
 | `AcceleratorDX.cs` | 'AcceleratorDX' 0.1.1 | the Direct3D 12 device of 'MatrixDX': buffers, one recorded command list, run and wait; `AcceleratorDX.Adapters( )` lists the graphics cards ( with or without `double` ) and WARP |
 | `DeviceChoice_DX.cs` | 'DeviceChoice_DX' 0.1 | the choice of the device for 'MatrixDX': `Auto` ( first graphics card with `double`, else WARP ), `GPU` ( with `gpuNumber` ) or `CPU` ( WARP ) |
@@ -208,7 +229,7 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
 | `CanvasChart.cs` | 'CanvasChart' 1.2.0 | up to two lines of data, scaled into a given 'Canvas'; points can stay unconnected, the view can be cut to the last values |
 | `CanvasChartViews.cs` | 'CanvasChart' ( part ) 0.1 | the views for more inputs, chosen with the right mouse button: target to prediction, slice, heat map, 3D surface, matrix of input pairs, parallel coordinates ( appendix, "The views of the value chart" ) |
 | `CanvasTopic.cs` | 'CanvasTopic' 1.2.0 | draws the structure of the network ( layers and connections ) into a given 'Canvas' |
-| `CanvasWindow.xaml` | 'CanvasWindow' 1.1.0 | a bigger window for both diagrams |
+| `CanvasWindow.xaml` | 'CanvasWindow' 1.2.0 | a bigger window for both diagrams |
 | `StopWatch.cs` | 'StopWatch' 1.1.0 | wrapper of 'Stopwatch' with formatted output |
 | `Message.cs` | 'Message' 0.3.0 | short way to a 'MessageBox', without an instance; an optional owner window is locked while the message is open |
 

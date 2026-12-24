@@ -35,9 +35,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 07.07.2023
-        /// last edit: 18.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("1.3.1");
+        public Version version = new("1.4.0");
 
         /// <summary>
         /// data of the matrix
@@ -311,7 +311,7 @@ namespace MatrixFFN.Tools
             if ((m1.sizeX != m2.sizeX) || (m1.sizeY != m2.sizeY))
                 throw new ArgumentException(
                     "Matrix.AddMatrix: different sizes of the matrices, Abort!",
-                        "( (sizeX != m.sizeX) || (sizeY != m.sizeY) )" );
+                        "( (m1.sizeX != m2.sizeX) || (m1.sizeY != m2.sizeY) )" );
 
             Matrix temp = new(m1.sizeX, m1.sizeY, 0);
 
@@ -962,10 +962,11 @@ namespace MatrixFFN.Tools
         /// <param name="target">target 'Matrix'</param>
         public static void FromArray(double[] doubles, Matrix target)
         {
-            if (doubles.Length != target.sizeX)
+            // a target with Y-size 0 has no column to write into ( 24.12.26 )
+            if ( ( doubles.Length != target.sizeX ) || ( target.sizeY < 1 ) )
                 throw new ArgumentException(
                     "Matrix:FromArray -> incompatible size of the target matrix, Abort!",
-                    "( doubles.Length != target.sizeX )" );
+                    "( ( doubles.Length != target.sizeX ) || ( target.sizeY < 1 ) )" );
 
             for (int pos = 0; pos < doubles.Length; pos++)
                 target.data[pos, 0] = doubles[pos];

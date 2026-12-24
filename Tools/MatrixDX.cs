@@ -51,9 +51,9 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 18.12.26
-        /// last edit: 18.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("0.1.1");
+        public Version version = new("0.2.0");
 
         // -----------------------------------        the device ( like 'MatrixILGPU' )
 
@@ -1096,10 +1096,11 @@ namespace MatrixFFN.Tools
         /// <param name="target">target 'MatrixDX'</param>
         public static void FromArray( double[ ] doubles, MatrixDX target )
         {
-            if ( doubles.Length != target.sizeX )
+            // a target with Y-size 0 has no column to write into ( 24.12.26 )
+            if ( ( doubles.Length != target.sizeX ) || ( target.sizeY < 1 ) )
                 throw new ArgumentException(
                     "MatrixDX:FromArray -> incompatible size of the target matrix, Abort!",
-                    "( doubles.Length != target.sizeX )" );
+                    "( ( doubles.Length != target.sizeX ) || ( target.sizeY < 1 ) )" );
 
             // get the newest values from the GPU first, the other columns are written back
             target.SynchronizeCPU( );

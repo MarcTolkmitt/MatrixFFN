@@ -39,9 +39,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 18.12.26 ( from 'FFN_ILGPU' 1.5.0 )
-        /// last edit: 19.12.26
+        /// last edit: 24.12.26
         /// </summary>
-        public Version version = new("0.2.2");
+        public Version version = new("0.3.0");
         /// <summary>
         /// 'Train_LocalData' lets 'netLayers[ 0 ]' point to a matrix of 'localNetLayers0'
         /// ( no clone for the speed ), then it must not be freed with the network layers.
@@ -400,7 +400,7 @@ namespace MatrixFFN
         public string ToString( )
         {
             string meldung = "--------------------------------------------------\n";
-            meldung = "Network has the topic of "
+            meldung += "Network has the topic of "
                 + ArrayToString( layersTopic ) + "\n";
             meldung += "--------------------------------------------------\n";
             return ( meldung );
@@ -866,6 +866,13 @@ namespace MatrixFFN
         /// <returns>predicted output values</returns>
         public double[] Predict_LocalData( int patternNumber )
         {
+            // no data loaded or no such number: say it, instead of a 'NullReferenceException' ( 24.12.26 )
+            if ( ( patternNumber < 0 ) || ( patternNumber >= localInputArrayField.Length )
+                || ( localInputArrayField[ patternNumber ] == null ) )
+                throw new ArgumentException(
+                    "FFN_DX.Predict_LocalData: no local data with this number ( 'LoadDataFromExcel' first ), Abort!",
+                        "( ( patternNumber < 0 ) || ( patternNumber >= localInputArrayField.Length )" +
+                        "\r\n|| ( localInputArrayField[ patternNumber ] == null ) )" );
             if ( localInputArrayField[ patternNumber ].Length != layersTopic[ 0 ] )
                 throw new ArgumentException(
                     "FFN_DX.Predict_LocalData: data has to fit to the network layer, Abort!",
@@ -993,6 +1000,13 @@ namespace MatrixFFN
         /// <returns>delivers the error value</returns>
         public double Train_LocalData( int sampleN )
         {
+            // no data loaded, not prepared ( 'InitLocalData' ) or no such number: say it, instead of a 'NullReferenceException' ( 24.12.26 )
+            if ( ( sampleN < 0 ) || ( sampleN >= localInputArrayField.Length ) || ( sampleN >= localNetLayers0.Length )
+                || ( localInputArrayField[ sampleN ] == null ) || ( localNetLayers0[ sampleN ] == null ) )
+                throw new ArgumentException(
+                    "FFN_DX.Train_LocalData: no prepared local data with this number ( 'LoadDataFromExcel' and 'Fit_LocalData' first ), Abort!",
+                        "( ( sampleN < 0 ) || ( sampleN >= localInputArrayField.Length ) || ( sampleN >= localNetLayers0.Length )" +
+                        "\r\n|| ( localInputArrayField[ sampleN ] == null ) || ( localNetLayers0[ sampleN ] == null ) )" );
             if ( ( localInputArrayField[ sampleN ].Length != layersTopic[ 0 ] )
                 || ( localOutputArrayField[ sampleN ].Length != layersTopic[ layersNo - 1 ] ) )
                 throw new ArgumentException(
@@ -1504,6 +1518,11 @@ namespace MatrixFFN
         /// <returns>result of the training</returns>
         public string Fit_LocalData( long epochsIn )
         {
+            // no data loaded: say it, instead of a 'NullReferenceException' ( 24.12.26 )
+            if ( ( localInputArrayField[ 0 ] == null ) || ( localOutputArrayField[ 0 ] == null ) )
+                throw new ArgumentException(
+                    "FFN_DX.Fit_LocalData: no local data loaded ( 'LoadDataFromExcel' first ), Abort!",
+                        "( ( localInputArrayField[ 0 ] == null ) || ( localOutputArrayField[ 0 ] == null ) )" );
             bool okData = true;
             foreach ( double[] localInputArray in localInputArrayField )
                 okData &= ( localInputArray.Length == layersTopic[ 0 ] );
@@ -1511,7 +1530,7 @@ namespace MatrixFFN
                 okData &= ( localOutputArray.Length == layersTopic[ layersNo - 1 ] );
             if ( !okData )
                 throw new ArgumentException(
-                    "FFN_DX.Train_LocalData: data has to fit to the network layers, Abort!",
+                    "FFN_DX.Fit_LocalData: data has to fit to the network layers, Abort!",
                         "( 'any' ( localInputArray.Length != layersTopic[ 0 ] )" +
                         "\r\n|| 'any' ( localOutputArray.Length != layersTopic[ layersNo -1 ] ) )" );
 
