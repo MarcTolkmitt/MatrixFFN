@@ -1,7 +1,7 @@
 # MatrixFFN
  a feed forward network with sigmoid activation function - allows 'n' hidden layers
 
-**Update 18.12.2026 ( package 1.6.4 ):** the base of this library are its matrix classes, and each of them can be used alone as a mathematical library:
+The base of this library are its matrix classes, and each of them can be used alone as a mathematical library:
 
 - **'Matrix'** on the CPU,
 - **'MatrixILGPU'** with ILGPU ( graphics card with CUDA or OpenCL, or the CPU accelerator ),
@@ -13,7 +13,7 @@ They have the same functions in the same three ways ( on the matrix itself, stat
 
 - 'MatrixILGPU' and 'MatrixDX' have the functions of 'Matrix' with the same names, in the same three ways and with the same checks,
 - 'FFN_ILGPU' and 'FFN_DX' follow 'FFN' function by function; added is only what the device needs: the device itself, the synchronization of CPU-side and GPU-side and `Dispose( )`,
-- the three network windows are one window with three networks.
+- each network has its own window class: 'FFN_Window' for 'FFN', 'FFN_ILGPU_Window' for 'FFN_ILGPU' and 'FFN_DX_Window' for 'FFN_DX'. Every window owns its own network, and the two variants follow the 'FFN_Window' line by line.
 
 So the network shows what the matrix classes are for, and the variants show how the same C# code moves from the CPU to ILGPU and to DirectX 12. Read 'FFN' first, then put a variant next to it: what differs is what the device needs. How close the variants are to their model is measured in the appendix ( "The variants against their model" ).
 
