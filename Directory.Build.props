@@ -1,0 +1,10 @@
+<Project>
+  <!-- Directory.Build.props 0.1, Erstellt 24.12.26, Letzter Edit 24.12.26.
+       Bauausgabe ( bin, obj ) ausserhalb von OneDrive, auch beim Bauen in Visual Studio.
+       Vorgabe 24.12.26: "Builds immer ausserhalb des OneDrives, da er ja sonst ueberlastet wird."
+       Ein ArtifactsPath auf der Befehlszeile geht vor. Projekte ohne SDK bleiben unberuehrt. -->
+  <PropertyGroup Condition=" '$(UsingMicrosoftNETSdk)' == 'true' ">
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(LOCALAPPDATA)\Build\MatrixFFN-VS</ArtifactsPath>
+  </PropertyGroup>
+</Project>
