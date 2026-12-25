@@ -897,7 +897,7 @@ Until 1.11.5 the demo kept one 'FFN_Window': a second click on "Open the FFN win
 
 For that the 'FFN_Window' has a second constructor with the name of its network file and the field `networkName`, like the 'FFN_ILGPU_Window'. The constructor without parameters and the hiding on X are unchanged for programs that use the window themselves; the demo sets `isNowToEnd` on each window it opens.
 
-Not covered: this was built without warnings and the code read, but the windows were not clicked.
+Not covered: this was built without warnings and the code read, but the windows were not clicked. **Update 25.12.2026 ( package 1.11.10 ):** clicked with UI automation ( table "The windows clicked" ).
 
 #### The variants in the form of their model ( package 1.11.8, 24.12.2026 )
 
@@ -956,6 +956,29 @@ Not covered: the windows were not clicked, the way over Excel, the Intel Arc.
 `MatrixILGPU.AddMatrix_target` was left over from an earlier change: since 1.11.1 `AddMatrix( m1, m2, target )` does the work under the name of 'Matrix' and 'MatrixDX', and `AddMatrix_target` only called it. No other class of the package used it; a program that still calls it takes `AddMatrix( m1, m2, target )` instead.
 
 Not covered: the windows were not clicked, the way over Excel.
+
+#### The windows clicked ( measured 25.12.2026 with package 1.11.10 )
+
+The demo of commit `34f0022` was clicked with UI automation by a test program outside the package, on a NVIDIA RTX 5060 Ti. The window of 'FFN_ILGPU' ran on CUDA, the window of 'FFN_DX' on DirectX 12 in `double`. One run, 0 deviations, 106 s:
+
+| Case | Result |
+|-|-|
+| all three windows: topology 2-4-1, 2-40-20-10-1, again 2-4-1 | "epochs" 250, 2500, 250 |
+| counter-check: "epochs" set to 77, then the invalid topology "2, x" | "epochs" stays 77 |
+| all three windows: "train" with 250 epochs | "done" after 0.6 s ( 'FFN' ), 2.6 s ( 'FFN_ILGPU' ), 6.6 s ( 'FFN_DX' ); the network file of the window written |
+| X on each window | the window is gone |
+| two 'FFN_Window' | titles "FFN.network" and "FFN_2.network" |
+| both in the automatic training | the output of both changes within 0.5 s |
+| X on the first window | it is gone, the program lives, the second one learns on |
+| a new 'FFN_Window' | gets "FFN.network" again |
+| network files of the two windows | both written ( 7766 B and 10553 B ) |
+| X on the main window | the program ends, exit code 0 |
+
+The times of "train" are from this run. Two earlier runs of the same demo stopped later in the test itself ( see below ) and gave 1.9 s for 'FFN_ILGPU' and 6.5 s and 13.6 s for 'FFN_DX'.
+
+"epochs" can be written only after "init" and a data set: before that the window locks the field. While two windows trained automatically, UI automation found the output field only after up to 12 s or not at all, so the test looks it up before the start. The window itself answered every message within 10 ms all the time.
+
+Not covered: the way over Excel, the Intel Arc, the automatic training with a block size.
 
 #### Not covered
 
@@ -1035,3 +1058,4 @@ Not covered: the windows were not clicked, the way over Excel.
 | 24.12.2026 | `c702160` | package 1.11.7: names and texts of the variants as in their model |
 | 24.12.2026 | `5fdbd36` | package 1.11.8: the variants in the form of their model, `InitLocalData` tested ( "The variants in the form of their model" ) |
 | 24.12.2026 | `b9dd26c` | package 1.11.9: `MS_Sum` of the three matrix classes measured on a graphics card, the variants checked against their model by a program ( the commit message lists the files of `5fdbd36` by mistake ) |
+| 24.12.2026 | `34f0022` | package 1.11.10: `AddMatrix_target` removed; the windows of this commit clicked on 25.12.2026 ( "The windows clicked", 0 deviations ) |
