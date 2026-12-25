@@ -336,7 +336,9 @@ Living GPU buffers counted with a counter in a test copy of 'MatrixILGPU' ( netw
 
 #### The device ( package 1.5.6, 17.12.2026 )
 
-Measured on this computer ( Intel graphics without `double` ), each choice in its own process, because all ILGPU classes share one accelerator:
+Measured on this computer ( Intel graphics without `double` ), each choice in its own process, because all ILGPU classes share one accelerator.
+
+What `Float64` means ( 25.12.2026 ): ILGPU calls the capability to calculate with `double` "Float64", it is the same type. A graphics card with `Float64` ( the NVIDIA RTX of the measurements ) calculates the ILGPU classes in `double`, just like 'Matrix' on the CPU. An onboard graphics without `Float64` ( here the Intel graphics of a laptop, 32 bit only ) can not run the kernels of 'MatrixILGPU'; then the CPU accelerator is taken, as the table shows.
 
 | Case | before | after |
 |-|-|-|
@@ -939,6 +941,8 @@ The same random values from -1 to 1 in 'Matrix', 'MatrixILGPU' and 'MatrixDX', t
 
 So 'MatrixILGPU' gives the sum to the rounding of `double`, not bit for bit; the networks are not touched by that, their comparison runs over the error per pattern ( table "Regression" ).
 
+Why it can not be bit for bit ( 25.12.2026 ): 'MatrixILGPU' calculates with `double` ( Float64 ) like 'Matrix'; the precision is the same. Every addition of two `double` values is rounded to the last digit, so ( a + b ) + c and a + ( b + c ) may differ in that digit. 'Matrix' adds in a loop, always in the same order. In 'MatrixILGPU' every thread adds its square with `Atomic.Add` into one element, and the graphics card decides which thread comes first, every time anew. A `double` has about 16 digits; 2.5e-15 relative means the last one or two of them differ, all others are equal. None of the results is more wrong than the other. With `Atomic.Add` a bit-identical sum can not be reached, and it is not needed: `MS_Sum` gives the error for a threshold ( "is the network good enough?" ), it is not part of the learning calculation.
+
 For the comparison of the variants with their model there is now a console program ( outside the package ): it replaces the class names of the variant in a copy, compares line by line without white space and reports every difference that is not in a list of intended differences ( device, synchronization, `Dispose( )`, kernels ). Ten pairs: 'FFN', 'Matrix', 'DataNet', 'FFN_Window' and its XAML, each against the ILGPU and the DX variant.
 
 | Case | Result |
@@ -1059,3 +1063,4 @@ Not covered: the way over Excel, the Intel Arc, the automatic training with a bl
 | 24.12.2026 | `5fdbd36` | package 1.11.8: the variants in the form of their model, `InitLocalData` tested ( "The variants in the form of their model" ) |
 | 24.12.2026 | `b9dd26c` | package 1.11.9: `MS_Sum` of the three matrix classes measured on a graphics card, the variants checked against their model by a program ( the commit message lists the files of `5fdbd36` by mistake ) |
 | 24.12.2026 | `34f0022` | package 1.11.10: `AddMatrix_target` removed; the windows of this commit clicked on 25.12.2026 ( "The windows clicked", 0 deviations ) |
+| 25.12.2026 | `342fdbf` | package 1.12.0: README with the clicked windows, no code changed |
