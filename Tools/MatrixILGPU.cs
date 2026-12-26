@@ -45,9 +45,11 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 19.08.2024
-        /// last edit: 24.12.26
+        /// last edit: 26.12.26
+        /// <para>1.7.0: sigmoid and derivative with the parameter 'temperature' ( default 1 ),
+        /// handed to the kernels as a plain value</para>
         /// </summary>
-        public Version version = new("1.6.3");
+        public Version version = new("1.7.0");
 
         /// <summary>
         /// ILGPU: working process on the device, lifetime is given from the 'Device' ( 'GarbageCollector' ).
@@ -266,17 +268,20 @@ namespace MatrixFFN.Tools
             > actionMultiply_static;
         Action<
             Index2D,
-            ArrayView2D<double, Stride2D.DenseX>
+            ArrayView2D<double, Stride2D.DenseX>,
+            double
             > actionToSigmoid_instance;
         Action<
             Index2D,
             ArrayView2D<double, Stride2D.DenseX>,
-            ArrayView2D<double, Stride2D.DenseX>
+            ArrayView2D<double, Stride2D.DenseX>,
+            double
             > actionToSigmoid_static;
         Action<
             Index2D,
             ArrayView2D<double, Stride2D.DenseX>,
-            ArrayView2D<double, Stride2D.DenseX>
+            ArrayView2D<double, Stride2D.DenseX>,
+            double
             > actionDeriveSigmoid_any;
         Action<
             Index2D,
@@ -580,17 +585,20 @@ namespace MatrixFFN.Tools
                 >( Multiply_static_Kernel );
             actionToSigmoid_instance = accelerator.LoadAutoGroupedStreamKernel<
                 Index2D,
-                ArrayView2D<double, Stride2D.DenseX>
+                ArrayView2D<double, Stride2D.DenseX>,
+                double
                 >( ToSigmoid_instance_Kernel );
             actionToSigmoid_static = accelerator.LoadAutoGroupedStreamKernel<
                 Index2D,
                 ArrayView2D<double, Stride2D.DenseX>,
-                ArrayView2D<double, Stride2D.DenseX>
+                ArrayView2D<double, Stride2D.DenseX>,
+                double
                 >( ToSigmoid_static_Kernel );
             actionDeriveSigmoid_any = accelerator.LoadAutoGroupedStreamKernel<
                 Index2D,
                 ArrayView2D<double, Stride2D.DenseX>,
-                ArrayView2D<double, Stride2D.DenseX>
+                ArrayView2D<double, Stride2D.DenseX>,
+                double
                 >( DeriveSigmoid_any_Kernel );
             actionMeanSquare_any = accelerator.LoadAutoGroupedStreamKernel<
                 Index2D,
@@ -1553,16 +1561,22 @@ namespace MatrixFFN.Tools
         /// Special with 'static': you use the given instances from
         /// the parameters.
         /// </para>
-        /// in terms of content: activation function is the unsymmetrical logistic function - 
+        /// in terms of content: activation function is the unsymmetrical logistic function -
         /// the internal 'MatrixILGPU' will be altered.
+        /// <para>With 'temperature' the input is divided before:
+        /// 1 / ( 1 + e^( -x / T ) ). T = 1 is the classic sigmoid ( default ),
+        /// a smaller T makes it steeper. The kernel gets T as a plain value;
+        /// x / 1.0 is exact, so T = 1 calculates as before.</para>
         /// </summary>
-        public void ToSigmoid( )
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public void ToSigmoid( double temperature = 1.0 )
         {
             CheckDisposed( this );
 
             actionToSigmoid_instance(
                 dataIl.Extent.ToIntIndex(),
-                dataIl );
+                dataIl,
+                temperature );
 
         }   // end: ToSigmoid
 
@@ -1571,13 +1585,15 @@ namespace MatrixFFN.Tools
         /// </summary>
         /// <param name="index">position in the 'MatrixILGPU'</param>
         /// <param name="matrix">the 'dataIL'</param>
+        /// <param name="temperature">temperature T of the sigmoid</param>
         public static void ToSigmoid_instance_Kernel(
                 Index2D index,
-                ArrayView2D<double, Stride2D.DenseX> matrix
+                ArrayView2D<double, Stride2D.DenseX> matrix,
+                double temperature
             )
         {
             matrix[ index.X, index.Y ] =
-                        1 / ( 1 + Math.Exp( -matrix[ index.X, index.Y ] ) );
+                        1 / ( 1 + Math.Exp( -matrix[ index.X, index.Y ] / temperature ) );
 
         }   // end: ToSigmoid_instance_Kernel
 
@@ -1589,10 +1605,12 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: activation function is the unsymmetrical logistic function - 
         /// returns the result 'MatrixILGPU'.
+        /// <para>With 'temperature' like in 'ToSigmoid( )': 1 / ( 1 + e^( -x / T ) ).</para>
         /// </summary>
         /// <param name="source">input 'MatrixILGPU'</param>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>the sigmoid result 'MatrixILGPU'</returns>
-        public static MatrixILGPU ToSigmoid( MatrixILGPU source )
+        public static MatrixILGPU ToSigmoid( MatrixILGPU source, double temperature = 1.0 )
         {
             CheckDisposed( source );
             MatrixILGPU target = new( source.accelerator, source.sizeX, source.sizeY, 0 );
@@ -1600,7 +1618,8 @@ namespace MatrixFFN.Tools
             source.actionToSigmoid_static(
                 source.dataIl.Extent.ToIntIndex(),
                 source.dataIl,
-                target.dataIl );
+                target.dataIl,
+                temperature );
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1614,14 +1633,16 @@ namespace MatrixFFN.Tools
         /// <param name="index">position in the 'MatrixILGPU'</param>
         /// <param name="source">source 'dataIL'</param>
         /// <param name="target">result 'dataIL'</param>
+        /// <param name="temperature">temperature T of the sigmoid</param>
         public static void ToSigmoid_static_Kernel(
                 Index2D index,
                 ArrayView2D<double, Stride2D.DenseX> source,
-                ArrayView2D<double, Stride2D.DenseX> target
+                ArrayView2D<double, Stride2D.DenseX> target,
+                double temperature
             )
         {
             target[ index.X, index.Y ] =
-                        1 / ( 1 + Math.Exp( -source[ index.X, index.Y ] ) );
+                        1 / ( 1 + Math.Exp( -source[ index.X, index.Y ] / temperature ) );
 
         }   // end: ToSigmoid_static_Kernel
 
@@ -1633,10 +1654,12 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: Activation function is the unsymmetrical logistic function - 
         /// returns the result 'Matrix' into target ( best speed ).
+        /// <para>With 'temperature' like in 'ToSigmoid( )': 1 / ( 1 + e^( -x / T ) ).</para>
         /// </summary>
         /// <param name="source">input 'Matrix'</param>
         /// <param name="target">the sigmoid result 'Matrix'</param>
-        public static void ToSigmoid( MatrixILGPU source, MatrixILGPU target )
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public static void ToSigmoid( MatrixILGPU source, MatrixILGPU target, double temperature = 1.0 )
         {
             CheckDisposed( source, target );
             if ( ( source.sizeX != target.sizeX )
@@ -1649,7 +1672,8 @@ namespace MatrixFFN.Tools
             source.actionToSigmoid_static(
                 source.dataIl.Extent.ToIntIndex(),
                 source.dataIl,
-                target.dataIl );
+                target.dataIl,
+                temperature );
 
         }   // end: ToSigmoid
 
@@ -1663,9 +1687,11 @@ namespace MatrixFFN.Tools
         /// </para>
         /// in terms of content: derives the internal 'MatrixILGPU'. Makes only sense 
         /// after 'ToSigmoid'.
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>sigmoid derived 'MatrixILGPU'</returns>
-        public MatrixILGPU DeriveSigmoid( )
+        public MatrixILGPU DeriveSigmoid( double temperature = 1.0 )
         {
             CheckDisposed( this );
             MatrixILGPU target = new( accelerator, sizeX, sizeY, 0);
@@ -1673,7 +1699,8 @@ namespace MatrixFFN.Tools
             actionDeriveSigmoid_any(
                 dataIl.Extent.ToIntIndex(),
                 dataIl,
-                target.dataIl );
+                target.dataIl,
+                temperature );
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1687,15 +1714,17 @@ namespace MatrixFFN.Tools
         /// <param name="index">position in the 'MatrixILGPU'</param>
         /// <param name="source">source 'dataIL'</param>
         /// <param name="target">target 'dataIL'</param>
+        /// <param name="temperature">temperature T of the sigmoid</param>
         public static void DeriveSigmoid_any_Kernel(
                 Index2D index,
                 ArrayView2D<double, Stride2D.DenseX> source,
-                ArrayView2D<double, Stride2D.DenseX> target
+                ArrayView2D<double, Stride2D.DenseX> target,
+                double temperature
             )
         {
             target[ index.X, index.Y ] =
                         source[ index.X, index.Y ] *
-                        ( 1 - source[ index.X, index.Y ] );
+                        ( 1 - source[ index.X, index.Y ] ) / temperature;
 
         }   // end: DeriveSigmoid_instance_Kernel
 
@@ -1706,10 +1735,12 @@ namespace MatrixFFN.Tools
         /// the parameters.
         /// </para>
         /// in terms of content: derives the given 'MatrixILGPU'. Makes only sense after 'ToSigmoid'.
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
         /// <param name="sigMatrix">input 'MatrixILGPU'</param>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>sigmoid derived 'MatrixILGPU'</returns>
-        public static MatrixILGPU DeriveSigmoid( MatrixILGPU sigMatrix )
+        public static MatrixILGPU DeriveSigmoid( MatrixILGPU sigMatrix, double temperature = 1.0 )
         {
             CheckDisposed( sigMatrix );
             MatrixILGPU target = new( sigMatrix.accelerator, sigMatrix.sizeX, sigMatrix.sizeY, 0);
@@ -1717,7 +1748,8 @@ namespace MatrixFFN.Tools
             sigMatrix.actionDeriveSigmoid_any(
                 sigMatrix.dataIl.Extent.ToIntIndex(),
                 sigMatrix.dataIl,
-                target.dataIl );
+                target.dataIl,
+                temperature );
 
             target.data = target.dataIl.GetAsArray2D();
 
@@ -1734,10 +1766,12 @@ namespace MatrixFFN.Tools
         /// in terms of content: derives the given 'MatrixILGPU'. 
         /// Makes only sense after 'ToSigmoid'.
         /// Delivers into target 'MatrixILGPU' ( best speed ).
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
         /// <param name="sigMatrix">input 'MatrixILGPU'</param>
         /// <param name="target">sigmoid derived 'MatrixILGPU'</param>
-        public static void DeriveSigmoid( MatrixILGPU sigMatrix, MatrixILGPU target )
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public static void DeriveSigmoid( MatrixILGPU sigMatrix, MatrixILGPU target, double temperature = 1.0 )
         {
             CheckDisposed( sigMatrix, target );
             if ( ( sigMatrix.sizeX != target.sizeX )
@@ -1750,7 +1784,8 @@ namespace MatrixFFN.Tools
             sigMatrix.actionDeriveSigmoid_any(
                 sigMatrix.dataIl.Extent.ToIntIndex(),
                 sigMatrix.dataIl,
-                target.dataIl );
+                target.dataIl,
+                temperature );
 
         }   // end: DeriveSigmoid
 

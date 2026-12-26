@@ -51,9 +51,11 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 18.12.26
-        /// last edit: 24.12.26
+        /// last edit: 26.12.26
+        /// <para>0.3.0: sigmoid and derivative with the parameter 'temperature' ( default 1 ),
+        /// handed to the shader as the value of the constants</para>
         /// </summary>
-        public Version version = new("0.2.1");
+        public Version version = new("0.3.0");
 
         // -----------------------------------        the device ( like 'MatrixILGPU' )
 
@@ -875,25 +877,31 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// Activation function is the unsymmetrical logistic function -
         /// the internal 'MatrixDX' will be altered.
+        /// <para>With 'temperature' the input is divided before: 1 / ( 1 + e^( -x / T ) ),
+        /// handed to the shader as the value of the constants ( 'WertLo', 'WertHi' ).
+        /// T = 1 is the classic sigmoid ( default ), a smaller T makes it steeper.</para>
         /// </summary>
-        public void ToSigmoid( )
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public void ToSigmoid( double temperature = 1.0 )
         {
             CheckDisposed( this );
-            Flat( "ToSigmoid", this, null, this, 0 );
+            Flat( "ToSigmoid", this, null, this, temperature );
 
         }   // end: ToSigmoid
 
         /// <summary>
         /// Activation function is the unsymmetrical logistic function -
         /// returns the result 'MatrixDX'.
+        /// <para>With 'temperature' like in 'ToSigmoid( )': 1 / ( 1 + e^( -x / T ) ).</para>
         /// </summary>
         /// <param name="source">input 'MatrixDX'</param>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>the sigmoid result 'MatrixDX'</returns>
-        public static MatrixDX ToSigmoid( MatrixDX source )
+        public static MatrixDX ToSigmoid( MatrixDX source, double temperature = 1.0 )
         {
             CheckDisposed( source );
             MatrixDX target = new( source.accelerator, source.sizeX, source.sizeY, 0 );
-            Flat( "ToSigmoid", source, null, target, 0 );
+            Flat( "ToSigmoid", source, null, target, temperature );
             target.SynchronizeCPU( );
 
             return ( target );
@@ -903,10 +911,12 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// Activation function is the unsymmetrical logistic function -
         /// returns the result 'MatrixDX' into target ( best speed ).
+        /// <para>With 'temperature' like in 'ToSigmoid( )': 1 / ( 1 + e^( -x / T ) ).</para>
         /// </summary>
         /// <param name="source">input 'MatrixDX'</param>
         /// <param name="target">the sigmoid result 'MatrixDX'</param>
-        public static void ToSigmoid( MatrixDX source, MatrixDX target )
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public static void ToSigmoid( MatrixDX source, MatrixDX target, double temperature = 1.0 )
         {
             CheckDisposed( source, target );
             if ( ( source.sizeX != target.sizeX )
@@ -915,7 +925,7 @@ namespace MatrixFFN.Tools
                     "MatrixDX.ToSigmoid: incompatible sizes of the two matrices, Abort!",
                     "( (source.sizeX != target.sizeX)\r\n" +
                     "|| (source.sizeY != target.sizeY) )" );
-            Flat( "ToSigmoid", source, null, target, 0 );
+            Flat( "ToSigmoid", source, null, target, temperature );
 
         }   // end: ToSigmoid
 
@@ -923,13 +933,15 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Derives the internal 'MatrixDX'. Makes only sense after 'ToSigmoid'.
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>sigmoid derived 'MatrixDX'</returns>
-        public MatrixDX DeriveSigmoid( )
+        public MatrixDX DeriveSigmoid( double temperature = 1.0 )
         {
             CheckDisposed( this );
             MatrixDX temp = new( accelerator, sizeX, sizeY, 0 );
-            Flat( "DeriveSigmoid", this, null, temp, 0 );
+            Flat( "DeriveSigmoid", this, null, temp, temperature );
             temp.SynchronizeCPU( );
 
             return ( temp );
@@ -938,22 +950,26 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Derives the given 'MatrixDX'. Makes only sense after 'ToSigmoid'.
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
         /// <param name="sigMatrix">input 'MatrixDX'</param>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>sigmoid derived 'MatrixDX'</returns>
-        public static MatrixDX DeriveSigmoid( MatrixDX sigMatrix )
+        public static MatrixDX DeriveSigmoid( MatrixDX sigMatrix, double temperature = 1.0 )
         {
-            return ( sigMatrix.DeriveSigmoid( ) );
+            return ( sigMatrix.DeriveSigmoid( temperature ) );
 
         }   // end: DeriveSigmoid
 
         /// <summary>
         /// Derives the given 'MatrixDX'. Makes only sense after 'ToSigmoid'.
         /// Delivers into target 'MatrixDX' ( best speed ).
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
         /// <param name="sigMatrix">input 'MatrixDX'</param>
         /// <param name="target">sigmoid derived 'MatrixDX'</param>
-        public static void DeriveSigmoid( MatrixDX sigMatrix, MatrixDX target )
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public static void DeriveSigmoid( MatrixDX sigMatrix, MatrixDX target, double temperature = 1.0 )
         {
             CheckDisposed( sigMatrix, target );
             if ( ( sigMatrix.sizeX != target.sizeX )
@@ -962,7 +978,7 @@ namespace MatrixFFN.Tools
                     "MatrixDX.DeriveSigmoid: incompatible sizes of the two matrices, Abort!",
                     "( (sigMatrix.sizeX != target.sizeX)\r\n" +
                     "|| (sigMatrix.sizeY != target.sizeY) )" );
-            Flat( "DeriveSigmoid", sigMatrix, null, target, 0 );
+            Flat( "DeriveSigmoid", sigMatrix, null, target, temperature );
 
         }   // end: DeriveSigmoid
 

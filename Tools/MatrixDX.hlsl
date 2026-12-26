@@ -14,9 +14,12 @@
    limitations under the License.
 ==================================================================== */
 
-// MatrixDX.hlsl 0.1.1
+// MatrixDX.hlsl 0.2.0
 // created on: 18.12.26
-// last edit: 18.12.26
+// last edit: 26.12.26
+// 0.2.0: 'ToSigmoid' and 'DeriveSigmoid' with the temperature T as the value of the constants
+//        ( asdouble( WertLo, WertHi ) ): 1 / ( 1 + e^( -x / T ) ) and s * ( 1 - s ) / T;
+//        T = 1 ( default in 'MatrixDX' ) calculates as before, x / 1.0 is exact.
 //
 // The kernels of 'MatrixDX' ( Direct3D 12 compute shaders in 'double' ).
 // Every entry point is compiled at build time with 'dxc.exe' of the Windows SDK
@@ -221,6 +224,7 @@ void Multiply( uint3 id : SV_DispatchThreadID )
 
 // --------------------------------------------     the SIGMOIDS
 
+// the temperature T comes as the value of the constants: asdouble( WertLo, WertHi )
 [RootSignature( ROOT )]
 [numthreads( 256, 1, 1 )]
 void ToSigmoid( uint3 id : SV_DispatchThreadID )
@@ -228,7 +232,7 @@ void ToSigmoid( uint3 id : SV_DispatchThreadID )
     uint i = Flat( id );
     if ( i < Anzahl )
     {
-        precise double s = 1.0L / ( 1.0L + ExpDouble( -A[ i ] ) );
+        precise double s = 1.0L / ( 1.0L + ExpDouble( -A[ i ] / asdouble( WertLo, WertHi ) ) );
         Z[ i ] = s;
     }
 }
@@ -240,7 +244,7 @@ void DeriveSigmoid( uint3 id : SV_DispatchThreadID )
     uint i = Flat( id );
     if ( i < Anzahl )
     {
-        precise double s = A[ i ] * ( 1.0L - A[ i ] );
+        precise double s = A[ i ] * ( 1.0L - A[ i ] ) / asdouble( WertLo, WertHi );
         Z[ i ] = s;
     }
 }
