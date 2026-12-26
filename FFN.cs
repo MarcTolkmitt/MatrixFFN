@@ -40,9 +40,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 24.12.26
+        /// last edit: 26.12.26
         /// </summary>
-        public Version version = new("1.7.2");
+        public Version version = new("1.8.0");
         /// <summary>
         /// number of the layers.
         /// </summary>
@@ -228,6 +228,30 @@ namespace MatrixFFN
         /// result text from the Fit-function
         /// </summary>
         public string fitText = "";
+        /// <summary>
+        /// temperature T of the sigmoid: 1 / ( 1 + e^( -x / T ) ), the derivative s * ( 1 - s ) / T.
+        /// <para>Default 1 ( the classic sigmoid ). It is saved with the net; old files load with 1.</para>
+        /// <para>Changing it on a trained net changes its answers ( like dividing all weights and biases by T ).</para>
+        /// <para>Measured best region 0.4 - 0.6, see the README, chapter about the temperature ( 26.12.26 ).</para>
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">T not greater than 0 or not finite</exception>
+        public double temperature
+        {
+            get { return ( _temperature ); }
+            set
+            {
+                if ( !( value > 0 ) || double.IsInfinity( value ) )
+                    throw new ArgumentOutOfRangeException( nameof( temperature ), value,
+                        "FFN.temperature: the temperature must be greater than 0 and finite, Abort!" );
+                _temperature = value;
+
+            }
+
+        }   // end: temperature
+        /// <summary>
+        /// value behind 'temperature'
+        /// </summary>
+        double _temperature = 1.0;
 
         /// <summary>
         /// The constructor is the only way to init a new network. Including
@@ -240,9 +264,11 @@ namespace MatrixFFN
         /// <param name="layersIn">Ex.: layers = { 2, 3, 1 } or = { 3, 15, 7, 2 }</param>
         /// <param name="normalize">New: data normalization by 'DataNet'ing.</param>
         /// <param name="name">filename for the net</param>
-        public FFN(int[] layersIn, bool normalize, string name = "FFN.netz")
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public FFN(int[] layersIn, bool normalize, string name = "FFN.netz", double temperature = 1.0)
         {
             // simple initiation
+            this.temperature = temperature;
             layersTopic = (int[])layersIn;
             layersNo = layersTopic.Length;
             fileName = (string)name;
@@ -487,6 +513,7 @@ namespace MatrixFFN
             writer.Write( learnRateTprev.Length );
             for ( int pos = 0; pos < learnRateTprev.Length; pos++ )
                 learnRateTprev[ pos ].SaveDataToWriter( writer );
+            writer.Write( temperature );        // since 1.8.0 ( 26.12.26 ), older files end before
             writer.Close( );
             File.Move( tempName, fileName, true );
 
@@ -594,6 +621,11 @@ namespace MatrixFFN
             learnRateTprev = new Matrix[ tempInt ];
             for ( int pos = 0; pos < learnRateTprev.Length; pos++ )
                 learnRateTprev[ pos ] = new Matrix( reader );
+            // since 1.8.0 ( 26.12.26 ): the temperature; an older file ends here and loads with 1
+            if ( reader.BaseStream.Position < reader.BaseStream.Length )
+                temperature = reader.ReadDouble( );
+            else
+                temperature = 1.0;
             // end: using
 
         }   // end: LoadData
@@ -742,7 +774,7 @@ namespace MatrixFFN
                 layersT[pos + 1] =
                     Matrix.Multiply(weights[pos], layersT[pos]);
                 layersT[pos + 1].AddMatrix(biasT[pos + 1]);
-                layersT[pos + 1].ToSigmoid();
+                layersT[pos + 1].ToSigmoid(temperature);
 
             }
             double[] outputLayer = layersT[layersT.Length - 1].ToArray();
@@ -799,7 +831,7 @@ namespace MatrixFFN
                         for ( int node = 0; node < layersTopic[ pos + 1 ]; node++ )
                             bias.data[ row, node ] = biasT[ pos + 1 ].data[ 0, node ];
                     next.AddMatrix( bias );
-                    next.ToSigmoid();
+                    next.ToSigmoid( temperature );
                     layer = next;
 
                 }
@@ -857,7 +889,7 @@ namespace MatrixFFN
                 layersT[ pos + 1 ] =
                     Matrix.Multiply( weights[ pos ], layersT[ pos ] );
                 layersT[ pos + 1 ].AddMatrix( biasT[ pos + 1 ] );
-                layersT[ pos + 1 ].ToSigmoid();
+                layersT[ pos + 1 ].ToSigmoid( temperature );
 
             }
             double[] outputLayer = layersT[layersT.Length - 1].ToArray();
@@ -905,7 +937,7 @@ namespace MatrixFFN
                 Matrix.Multiply( weights[ pos ], netLayersT[ pos ], 
                     netLayersT[ pos + 1 ] );
                 netLayersT[pos + 1].AddMatrix(biasT[pos + 1]);
-                netLayersT[pos + 1].ToSigmoid();
+                netLayersT[pos + 1].ToSigmoid(temperature);
                 Matrix.Transpose(netLayersT[pos + 1], netLayers[pos + 1]);
 
             }
@@ -922,7 +954,7 @@ namespace MatrixFFN
                     Matrix.Multiply( weightsT[ pos ], layersErrorT[ pos + 1 ], 
                         layersErrorT[ pos ] );
                 // 'gradientT' will have it all
-                Matrix.DeriveSigmoid( netLayersT[ pos ], gradientT[ pos ] );
+                Matrix.DeriveSigmoid( netLayersT[ pos ], gradientT[ pos ], temperature );
                 gradientT[pos].MultiplySameSize(layersErrorT[pos]);
                 // concerning 'DataNet': it is changing the learn rates and is
                 // coming evaluated from both sides ( input/output layer )
@@ -986,7 +1018,7 @@ namespace MatrixFFN
                 Matrix.Multiply( weights[ pos ], netLayersT[ pos ], 
                     netLayersT[ pos + 1 ] );
                 netLayersT[ pos + 1 ].AddMatrix( biasT[ pos + 1 ] );
-                netLayersT[ pos + 1 ].ToSigmoid();
+                netLayersT[ pos + 1 ].ToSigmoid( temperature );
                 Matrix.Transpose( netLayersT[ pos + 1 ], netLayers[ pos + 1 ] );
 
             }
@@ -1004,7 +1036,7 @@ namespace MatrixFFN
                     Matrix.Multiply( weightsT[ pos ], layersErrorT[ pos + 1 ],
                         layersErrorT[ pos ] );
                 // 'gradientT' will have it all
-                Matrix.DeriveSigmoid( netLayersT[ pos ], gradientT[ pos ] );
+                Matrix.DeriveSigmoid( netLayersT[ pos ], gradientT[ pos ], temperature );
                 gradientT[ pos ].MultiplySameSize( layersErrorT[ pos ] );
                 // concerning 'DataNet': it is changing the learn rates and is
                 // coming evaluated from both sides ( input/output layer )
@@ -1271,7 +1303,7 @@ namespace MatrixFFN
                 Matrix.Multiply( weights[ pos ], buffer.layers[ pos ], buffer.layers[ pos + 1 ] );
                 RepeatRow( biasT[ pos + 1 ], buffer.bias[ pos + 1 ] );
                 buffer.layers[ pos + 1 ].AddMatrix( buffer.bias[ pos + 1 ] );
-                buffer.layers[ pos + 1 ].ToSigmoid();
+                buffer.layers[ pos + 1 ].ToSigmoid( temperature );
                 Matrix.Transpose( buffer.layers[ pos + 1 ], buffer.layersT[ pos + 1 ] );
 
             }
@@ -1282,7 +1314,7 @@ namespace MatrixFFN
                     Matrix.SubtractMatrix( buffer.target, buffer.layers[ pos ], buffer.error[ pos ] );
                 else
                     Matrix.Multiply( weightsT[ pos ], buffer.error[ pos + 1 ], buffer.error[ pos ] );
-                Matrix.DeriveSigmoid( buffer.layers[ pos ], buffer.gradient[ pos ] );
+                Matrix.DeriveSigmoid( buffer.layers[ pos ], buffer.gradient[ pos ], temperature );
                 buffer.gradient[ pos ].MultiplySameSize( buffer.error[ pos ] );
                 buffer.gradient[ pos ].MultiplySameSize( buffer.rate[ pos ] );
                 if ( normalizeData )
