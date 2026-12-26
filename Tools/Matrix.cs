@@ -35,9 +35,10 @@ namespace MatrixFFN.Tools
     {
         /// <summary>
         /// created on: 07.07.2023
-        /// last edit: 24.12.26
+        /// last edit: 26.12.26
+        /// <para>1.5.0: sigmoid and derivative with the parameter 'temperature' ( default 1 )</para>
         /// </summary>
-        public Version version = new("1.4.0");
+        public Version version = new("1.5.0");
 
         /// <summary>
         /// data of the matrix
@@ -754,18 +755,37 @@ namespace MatrixFFN.Tools
 
         // ----------------------------------------------       the SIGMOIDS
 
+        /* The temperature T of the sigmoid ( since 26.12.26 ):
+         *  - sigmoid:    s( x ) = 1 / ( 1 + e^( -x / T ) )
+         *  - derivative: s'( x ) = s * ( 1 - s ) / T
+         *  - T = 1 is the classic sigmoid and the default of every function;
+         *    x / 1.0 is exact in 'double', so the results stay bit-identical
+         *    to the versions before the parameter.
+         *  - T < 1 makes the sigmoid steeper ( strong gradient near 0 ),
+         *    T > 1 makes it flatter ( it saturates later ).
+         *  - Measured for the nets 2-40-20-1, 2-40-40-40-1, 2-80-40-20-1
+         *    ( 62 tasks, 9000 generations ): best region T = 0.4 to 0.6,
+         *    see the README, chapter about the temperature.
+         *  - T must be greater than 0; the functions here do not check it,
+         *    the net checks it once when the temperature is set.
+         */
+
         /// <summary>
-        /// Activation function is the unsymmetrical logistic function - 
+        /// Activation function is the unsymmetrical logistic function -
         /// the internal 'Matrix' will be altered.
+        /// <para>With 'temperature' the input is divided before:
+        /// 1 / ( 1 + e^( -x / T ) ). T = 1 is the classic sigmoid ( default ),
+        /// a smaller T makes it steeper.</para>
         /// </summary>
-        public void ToSigmoid()
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public void ToSigmoid(double temperature = 1.0)
         {
             for (int posX = 0; posX < sizeX; posX++)
                 for (int posY = 0; posY < sizeY; posY++)
                 {
                     double temp = data[posX, posY];
                     data[posX, posY] =
-                        1 / (1 + Math.Exp(-temp));
+                        1 / (1 + Math.Exp(-temp / temperature));
 
                 }
 
@@ -774,10 +794,12 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// Activation function is the unsymmetrical logistic function - 
         /// returns the result 'Matrix'.
+        /// <para>With 'temperature' like in 'ToSigmoid( )': 1 / ( 1 + e^( -x / T ) ).</para>
         /// </summary>
         /// <param name="source">input 'Matrix'</param>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>the sigmoid result 'Matrix'</returns>
-        public static Matrix ToSigmoid(Matrix source)
+        public static Matrix ToSigmoid(Matrix source, double temperature = 1.0)
         {
             Matrix target = source.Clone( );
             for (int posX = 0; posX < target.sizeX; posX++)
@@ -785,7 +807,7 @@ namespace MatrixFFN.Tools
                 {
                     double temp = target.data[posX, posY];
                     target.data[posX, posY] =
-                        1 / (1 + Math.Exp(-temp));
+                        1 / (1 + Math.Exp(-temp / temperature));
                 }
 
             return (target);
@@ -795,10 +817,12 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// Activation function is the unsymmetrical logistic function - 
         /// returns the result 'Matrix' into target ( best speed ).
+        /// <para>With 'temperature' like in 'ToSigmoid( )': 1 / ( 1 + e^( -x / T ) ).</para>
         /// </summary>
         /// <param name="source">input 'Matrix'</param>
         /// <param name="target">the sigmoid result 'Matrix'</param>
-        public static void ToSigmoid(Matrix source, Matrix target)
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public static void ToSigmoid(Matrix source, Matrix target, double temperature = 1.0)
         {
             if ((source.sizeX != target.sizeX)
                 || (source.sizeY != target.sizeY))
@@ -812,7 +836,7 @@ namespace MatrixFFN.Tools
                 {
                     double temp = source.data[posX, posY];
                     target.data[posX, posY] =
-                        1 / (1 + Math.Exp(-temp));
+                        1 / (1 + Math.Exp(-temp / temperature));
                 }
 
         }   // end: ToSigmoid
@@ -821,16 +845,18 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Derives the internal 'Matrix'. Makes only sense after 'ToSigmoid'.
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>sigmoid derived 'Matrix'</returns>
-        public Matrix DeriveSigmoid()
+        public Matrix DeriveSigmoid(double temperature = 1.0)
         {
             Matrix temp = new(sizeX, sizeY, 0);
             for (int posX = 0; posX < sizeX; posX++)
                 for (int posY = 0; posY < sizeY; posY++)
                     temp.data[posX, posY] =
                         data[posX, posY] *
-                        (1 - data[posX, posY]);
+                        (1 - data[posX, posY]) / temperature;
 
             return (temp);
 
@@ -838,17 +864,19 @@ namespace MatrixFFN.Tools
 
         /// <summary>
         /// Derives the given 'Matrix'. Makes only sense after 'ToSigmoid'.
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
         /// <param name="sigMatrix">input 'Matrix'</param>
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
         /// <returns>sigmoid derived 'Matrix'</returns>
-        public static Matrix DeriveSigmoid(Matrix sigMatrix)
+        public static Matrix DeriveSigmoid(Matrix sigMatrix, double temperature = 1.0)
         {
             Matrix target = new(sigMatrix.sizeX, sigMatrix.sizeY, 0);
             for (int posX = 0; posX < sigMatrix.sizeX; posX++)
                 for (int posY = 0; posY < sigMatrix.sizeY; posY++)
                     target.data[posX, posY] =
                         sigMatrix.data[posX, posY] *
-                        (1 - sigMatrix.data[posX, posY]);
+                        (1 - sigMatrix.data[posX, posY]) / temperature;
 
             return (target);
 
@@ -857,10 +885,12 @@ namespace MatrixFFN.Tools
         /// <summary>
         /// Derives the given 'Matrix'. Makes only sense after 'ToSigmoid'.
         /// Delivers into target 'Matrix' ( best speed ).
+        /// <para>With 'temperature' the same T as in 'ToSigmoid': s * ( 1 - s ) / T.</para>
         /// </summary>
         /// <param name="sigMatrix">input 'Matrix'</param>
         /// <param name="target">sigmoid derived 'Matrix'</param>
-        public static void DeriveSigmoid(Matrix sigMatrix, Matrix target)
+        /// <param name="temperature">temperature T of the sigmoid, greater than 0 ( default 1 )</param>
+        public static void DeriveSigmoid(Matrix sigMatrix, Matrix target, double temperature = 1.0)
         {
             if ((sigMatrix.sizeX != target.sizeX)
                 || (sigMatrix.sizeY != target.sizeY))
@@ -873,7 +903,7 @@ namespace MatrixFFN.Tools
                 for (int posY = 0; posY < sigMatrix.sizeY; posY++)
                     target.data[posX, posY] =
                         sigMatrix.data[posX, posY] *
-                        (1 - sigMatrix.data[posX, posY]);
+                        (1 - sigMatrix.data[posX, posY]) / temperature;
 
         }   // end: DeriveSigmoid
 
