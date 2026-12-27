@@ -19,6 +19,7 @@
 
 using MatrixFFN.Tools;
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -44,9 +45,9 @@ namespace MatrixFFN
     {
         /// <summary>
         /// created on: 08.07.2023
-        /// last edit: 24.12.26
+        /// last edit: 27.12.26
         /// </summary>
-        public Version version = new("1.8.0");
+        public Version version = new("1.9.0");
         /// <summary>
         /// local FFN
         /// </summary>
@@ -120,6 +121,10 @@ namespace MatrixFFN
         /// storage from UI for threads: block size, 1 = 'Fit' ( 19.12.26 )
         /// </summary>
         int textBoxInputBlock;
+        /// <summary>
+        /// temperature T for the next 'initialize network' ( 27.12.26 ), the last valid input
+        /// </summary>
+        double comboBoxTemperature = 1.0;
         /// <summary>
         /// storage from UI for threads: output node number
         /// </summary>
@@ -333,6 +338,7 @@ namespace MatrixFFN
             _buttonSaveAs.IsEnabled = false;
             _textBoxNetLayers.IsEnabled = false;
             _buttonInit.IsEnabled = false;
+            _comboBoxTemperature.IsEnabled = false;
             DisableUiDataset( );
             DisableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = true;
@@ -351,6 +357,7 @@ namespace MatrixFFN
             _buttonSaveAs.IsEnabled = true;
             _textBoxNetLayers.IsEnabled = true;
             _buttonInit.IsEnabled = ( _topicCheck.IsChecked == true );
+            _comboBoxTemperature.IsEnabled = _buttonInit.IsEnabled;
             EnableUiDataset( );
             EnableUiTrainPred( );
             _buttonAutomatikTrainingStop.IsEnabled = false;
@@ -615,6 +622,7 @@ namespace MatrixFFN
                 canvasTopicWindow_NetLayers.ShowTopic();
 
                 _textBoxNetLayers.Text = canvasTopicWindow_NetLayers.workingTopic;
+                _comboBoxTemperature.Text = network.temperature.ToString( CultureInfo.InvariantCulture );   // T of the loaded net ( 27.12.26 )
                 _initCheck.IsChecked = true;
 
             }
@@ -666,6 +674,7 @@ namespace MatrixFFN
                 canvasTopicWindow_NetLayers.ShowTopic();
 
                 _textBoxNetLayers.Text = canvasTopicWindow_NetLayers.workingTopic;
+                _comboBoxTemperature.Text = network.temperature.ToString( CultureInfo.InvariantCulture );   // T of the loaded net ( 27.12.26 )
                 _initCheck.IsChecked = true;
 
             }
@@ -946,7 +955,7 @@ namespace MatrixFFN
             _datasetCheckParable.IsChecked = false;
             _datasetCheckLoad.IsChecked = false;
             string fullFileName = GetDirectory() + networkName;
-            network = new FFN( canvasTopicWindow_NetLayers.topicField, true, fullFileName );
+            network = new FFN( canvasTopicWindow_NetLayers.topicField, true, fullFileName, comboBoxTemperature );
             epochsTotal = 0;
 
             ForwardUiStatusCheckDone( "done creating the new network." );
@@ -1332,6 +1341,21 @@ namespace MatrixFFN
         }   // end: _ComboBoxInputBlock_TextChanged
 
         /// <summary>
+        /// Event handler: _ComboBoxTemperature_TextChanged
+        /// <para>temperature T of the sigmoid for 'initialize network' ( 27.12.26 ), '0,5' or '0.5'</para>
+        /// </summary>
+        /// <param name="sender"></param>
+        /// <param name="e"></param>
+        private void _ComboBoxTemperature_TextChanged( object sender, TextChangedEventArgs e )
+        {
+            // while typing the field can be empty: the last valid number stays
+            if ( double.TryParse( _comboBoxTemperature.Text.Replace( ',', '.' ), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double t ) && ( t > 0 ) && !double.IsInfinity( t ) )
+                comboBoxTemperature = t;
+
+        }   // end: _ComboBoxTemperature_TextChanged
+
+        /// <summary>
         /// Event handler: Window_Loaded
         /// <para>Used to reflect the data for the coming worker
         /// thread. Later the 'changed'-event will do this.</para>
@@ -1428,6 +1452,7 @@ namespace MatrixFFN
         private void _TopicCheck_Checked( object sender, RoutedEventArgs e )
         {
             _buttonInit.IsEnabled = true;
+            _comboBoxTemperature.IsEnabled = true;
 
         }   // end: _TopicCheck_Checked
 
@@ -1439,6 +1464,7 @@ namespace MatrixFFN
         private void _TopicCheck_Unchecked( object sender, RoutedEventArgs e )
         {
             _buttonInit.IsEnabled = false;
+            _comboBoxTemperature.IsEnabled = false;
 
         }   // end: _TopicCheck_Unchecked
 
