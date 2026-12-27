@@ -128,7 +128,7 @@ Here you can see the code's beauty. Originally there is a loop used for a positi
 
 There is a demo program for the whole project. 
 
-**Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo program ( `MatrixFFN.exe` ). Its main window has menus to show the parable and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
+**Update 16.12.2026 ( package 1.4.6 ):** the package itself is now the demo program ( `MatrixFFN.exe` ). Its main window has menus to show the parabola and the ILGPU devices and a small menu for **'FFN'**. The menu item "Open the FFN window" opens the **'FFN_Window'**, the menu item "Open the FFN_ILGPU window" opens the **'FFN_ILGPU_Window'** - a copy of the **'FFN_Window'** that is kept in step with it and uses **'FFN_ILGPU'** as network ( own network file `FFN_ILGPU.network` ). How the tests went is written down in the appendix at the end.
 
 **Update 17.12.2026 ( package 1.5.7 ):** the menu "Data / ILGPU device" chooses the device of the ILGPU classes ( "Auto": the first GPU that can calculate in `double`, else the CPU; "GPU"; "CPU" ). Choose it before opening the FFN_ILGPU window; afterwards it is locked and shows the device in use. "Show the ILGPU devices" tells which devices can not calculate in `double` and which `gpuNumber` each usable GPU has.
 
@@ -554,8 +554,8 @@ Four lines in both windows ( `FFN_Window` 1.3.1, `FFN_ILGPU_Window` 0.3.3 ). Mea
 | Case | before | after |
 |-|-|-|
 | loading from Excel fails ( text in a cell, 4 columns, empty sheet ) | "train", automatic and "predict" stay free; "train" does nothing ( epochs 2 -> 2 ), "predict" works on the old data | all three locked, the message names the row: "data row 1 has 4 values, the network needs 2 inputs + 1 outputs = 3" |
-| "parable" after that | - | "train" and "predict" free again, "train" 2 -> 4 epochs ( this also ends the dead end after a cancelled file dialog ) |
-| Excel loaded, then "parable" | both boxes checked, "train" took the Excel data | only "parable" checked, "train" takes the parable |
+| "parabola" after that | - | "train" and "predict" free again, "train" 2 -> 4 epochs ( this also ends the dead end after a cancelled file dialog ) |
+| Excel loaded, then "parabola" | both boxes checked, "train" took the Excel data | only "parabola" checked, "train" takes the parabola |
 | closing the program during "train" | the process went on invisibly: 'FFN_Window' 200000 epochs 11 s, 'FFN_ILGPU_Window' 100 epochs 37 s | the process ends after 0.3 s ( training thread `IsBackground` ) |
 
 `SaveData` writes a `.tmp` first and replaces the file after that, so a program ended while saving keeps the old network file. Checked again with the four lines: closing during the automatic training, several windows, training with Excel data, as before.
@@ -579,7 +579,7 @@ Every message box and file dialog of the two windows gets its window as owner ( 
 
 | Case | before | after |
 |-|-|-|
-| network 3-4-1, then "parable" | 1 message, network window locked | the same |
+| network 3-4-1, then "parabola" | 1 message, network window locked | the same |
 | Excel file with 4 columns | 1 message, locked; "train" and "predict" locked afterwards | the same |
 | file dialog cancelled | **2 messages one after the other**, the window free for a moment between them | **1 message** "Nothing was loaded!", locked |
 | fitting Excel file | no message, "train" and "predict" free | the same |
@@ -918,7 +918,7 @@ The field "block size ( 1 = Fit )" of the three windows became a list ( `ComboBo
 | Case | 'FFN_Window' | 'FFN_ILGPU_Window' | 'FFN_DX_Window' |
 |-|-|-|-|
 | list | 1, 8, 16, 32, 64 | 1, 8, 16, 32, 1024 | 1, 8, 16, 32, 4096 |
-| starts with 1, can be typed into, locked before "init", free after "init" and "parable" | good | good | good |
+| starts with 1, can be typed into, locked before "init", free after "init" and "parabola" | good | good | good |
 | "train" with 1 ( `Fit` ), with 8 chosen and with 16 typed: epochs +50 / +50 / +30 | good | good | good |
 | empty, "0" and "abc": the last valid size stays | good | good | good |
 | the program never became the active window | good | good | good |
@@ -1169,7 +1169,7 @@ Not covered: the windows clicked with T ( planned for the night ), the Intel Arc
 | 17.12.2026 | `976ad24` | 'FFN.LoadDataFromExcel' does not write `System.Double[]` to the console per row any more ( a debugging fragment ); measured with an Excel file of 21 rows: 21 lines before, none after, the same data loaded, Excel ended |
 | 17.12.2026 | `f09d475` | loading from Excel checks the number of columns in both networks |
 | 17.12.2026 | `0869548` | README: edge cases of loading from Excel measured |
-| 17.12.2026 | `320909c` | windows: a failed load locks "train" and "predict", "parable" unchecks the loaded data, "train" ends with the program |
+| 17.12.2026 | `320909c` | windows: a failed load locks "train" and "predict", "parabola" unchecks the loaded data, "train" ends with the program |
 | 17.12.2026 | `1222c5d` | 'DataNetILGPU' keeps the matrix of its last 'DataNetInit' and frees it before the next one and with the network: no GPU buffers left after "train" |
 | 17.12.2026 | `531deb2` | message boxes and file dialogs belong to their network window, loading from Excel shows one message; clicked with UI automation |
 | 17.12.2026 | `7d549d1` | README: the same clicked with the main window in front |
