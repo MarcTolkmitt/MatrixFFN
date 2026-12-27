@@ -1141,6 +1141,7 @@ Not covered: the windows clicked with T ( planned for the night ), the Intel Arc
 - Why a block costs 'FFN_DX' about 10 to 15 ms also when it is small: not measured step by step. Suspected are the rows of learning rates and bias, which are copied per block over the CPU-side. **Update 19.12.2026 ( package 1.7.4 ):** measured step by step and fixed ( "Learning in blocks faster" ). Still open: why 'FFN_DX' scatters up to 5 times between two runs of the same build.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
 - The temperature ( package 1.14.3 ): the windows were not clicked with a T, the Intel Arc was not measured, and the measurements of chapter 6 use only the chain equations.
+- The installer ( package 1.14.5 ): its content was checked by unpacking, but it was not installed, upgraded or removed on a computer, and the start menu entry was not clicked.
 
 #### Test history
 
@@ -1208,3 +1209,4 @@ Not covered: the windows clicked with T ( planned for the night ), the Intel Arc
 | 25.12.2026 | `342fdbf` | package 1.12.0: README with the clicked windows, no code changed |
 | 27.12.2026 | `cb81de4` | package 1.14.3: temperature T of the sigmoid in the three matrix classes, the three networks and the three windows, default 1 |
 | 27.12.2026 | `fe0dcc9` | package 1.14.4: `dxc.exe` of the highest installed Windows SDK; README: chapter 6 |
+| 27.12.2026 | `04203ec` | package 1.14.5: installer project `Setup/MatrixFFN.Setup` ( WiX 7 ); `Installer/MatrixFFN-1.14.5.msi` built from this commit in an empty folder, `MatrixFFN.exe`, `MatrixFFN.dll` and the MSI signed, unpacked with `msiexec /a`: 12 files equal to the build output, both with `+04203ec`; SHA-256 `37C6A7C18BA462C5506E02AFAE0AB718915CD1B066B8707441737399C9AA48FF` |
