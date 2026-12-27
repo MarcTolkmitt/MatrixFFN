@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.11.3 -->
+﻿<!-- MatrixFFN.csproj 1.11.4 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -15,7 +15,7 @@ The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( Di
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.14.3</Version>
+    <Version>1.14.4</Version>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>
@@ -82,10 +82,9 @@ The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( Di
 
   <!-- MatrixDX ( 18.12.26 ): the kernels of Tools\MatrixDX.hlsl are compiled with dxc.exe of the
        Windows SDK to DXIL ( cs_6_0 ) and embedded as resources 'MatrixFFN.Tools.MatrixDX.<kernel>.dxil'.
-       Only building needs the SDK, using the package does not. Another place: property DxcPath. -->
-  <PropertyGroup>
-    <DxcPath Condition="'$(DxcPath)' == ''">$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe</DxcPath>
-  </PropertyGroup>
+       Only building needs the SDK, using the package does not. Another place: property DxcPath.
+       Update 27.12.26: without DxcPath the highest Windows SDK under 'Windows Kits\10\bin' that has
+       a dxc.exe is taken ( target MatrixDX_FindDxc ), no fixed SDK version any more. -->
 
   <ItemGroup>
     <MatrixDXKernel Include="AddScalar;SubtractScalar;AddMatrix;SubtractMatrix;Transpose;MultiplyScalar;MultiplySameSize;Multiply;ToSigmoid;DeriveSigmoid;MeanSquare" />
@@ -98,8 +97,24 @@ The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( Di
     </PropertyGroup>
   </Target>
 
-  <Target Name="MatrixDX_Shader" DependsOnTargets="MatrixDX_Paths" Inputs="$(MSBuildProjectDirectory)\Tools\MatrixDX.hlsl" Outputs="@(MatrixDXKernel->'$(MatrixDXShaderDir)%(Identity).dxil')">
-    <Error Condition="!Exists('$(DxcPath)')" Text="MatrixDX: dxc.exe not found at '$(DxcPath)' ( Windows SDK 10.0.26100 ), set the property DxcPath" />
+  <!-- the highest SDK version with a dxc.exe; each found file is one batch, compared as a version -->
+  <Target Name="MatrixDX_FindDxc" Condition="'$(DxcPath)' == ''">
+    <ItemGroup>
+      <MatrixDXDxcFound Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\*\x64\dxc.exe" />
+    </ItemGroup>
+    <!-- one element, so the batches run one after the other and each sees the best path so far;
+         the version is read from the path: ...\bin\<version>\x64\dxc.exe -->
+    <PropertyGroup>
+      <DxcPath>none\0.0\x64\dxc.exe</DxcPath>
+      <DxcPath Condition="$([MSBuild]::VersionGreaterThan($([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('%(MatrixDXDxcFound.FullPath)')))))),$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('$(DxcPath)'))))))))">%(MatrixDXDxcFound.FullPath)</DxcPath>
+      <MatrixDXDxcVersion>$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('$(DxcPath)'))))))</MatrixDXDxcVersion>
+      <DxcPath Condition="'$(MatrixDXDxcVersion)' == '0.0'"></DxcPath>
+    </PropertyGroup>
+    <Message Importance="high" Condition="'$(DxcPath)' != ''" Text="MatrixDX: dxc.exe of Windows SDK $(MatrixDXDxcVersion): $(DxcPath)" />
+  </Target>
+
+  <Target Name="MatrixDX_Shader" DependsOnTargets="MatrixDX_Paths;MatrixDX_FindDxc" Inputs="$(MSBuildProjectDirectory)\Tools\MatrixDX.hlsl" Outputs="@(MatrixDXKernel->'$(MatrixDXShaderDir)%(Identity).dxil')">
+    <Error Condition="!Exists('$(DxcPath)')" Text="MatrixDX: dxc.exe not found at '$(DxcPath)'; without the property DxcPath the highest Windows SDK with x64\dxc.exe under '$(MSBuildProgramFiles32)\Windows Kits\10\bin' is taken, install the Windows SDK or set DxcPath" />
     <MakeDir Directories="$(MatrixDXShaderDir)" />
     <Exec Command="&quot;$(DxcPath)&quot; -T cs_6_0 -E %(MatrixDXKernel.Identity) -Fo &quot;$(MatrixDXShaderDir)%(MatrixDXKernel.Identity).dxil&quot; &quot;$(MSBuildProjectDirectory)\Tools\MatrixDX.hlsl&quot;" />
   </Target>

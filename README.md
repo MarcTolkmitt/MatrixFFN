@@ -50,6 +50,8 @@ I would prefer to use the Excel sources and that's why the **'FFN_Window'** is u
 
 ![TrainBlock speed, network 2-40-20-10-1](https://raw.githubusercontent.com/MarcTolkmitt/MatrixFFN/master/images/trainblock-2-40-20-10-1.png)
 
+**Update 27.12.2026 ( package 1.14.3 ):** the sigmoid of all three matrix classes and all three networks has a temperature T: 1 / ( 1 + e^( -x / T ) ). The default T = 1 is the sigmoid as before, a network without T calculates bit for bit like before. T is a normal parameter ( `new FFN( layers, true, "net.network", 0.5 )` ) and a field in the three windows; it is saved with the network. What T does and which T learned best is measured in chapter 6.
+
 ## <u>2.the twin of **'FFN'** is **'FFN_ILGPU'**</u>
 
 Having found **ILGPU** for C# led to the twin of **'FFN'**. **ILGPU** is giving you the ability to use the **GPU** for your own needs and me the possibility to offer the **'FFN'** as **'FFN_ILGPU'**.
@@ -66,14 +68,14 @@ Quite complex at the beginning to add 3 new parts to the original code - but hav
 Example: the original function 
 
 ```c#
-    public Matrix DeriveSigmoid()
+    public Matrix DeriveSigmoid(double temperature = 1.0)
     {
-        Matrix temp = new Matrix(sizeX, sizeY, 0);
+        Matrix temp = new(sizeX, sizeY, 0);
         for (int posX = 0; posX < sizeX; posX++)
             for (int posY = 0; posY < sizeY; posY++)
                 temp.data[posX, posY] =
                     data[posX, posY] *
-                    (1 - data[posX, posY]);
+                    (1 - data[posX, posY]) / temperature;
 
         return (temp);
 
@@ -83,15 +85,16 @@ Example: the original function
 will lead to an 'Action' being evoked using the kernel
 
 ```c#
-    public MatrixILGPU DeriveSigmoid( )
+    public MatrixILGPU DeriveSigmoid( double temperature = 1.0 )
     {
-        MatrixILGPU target = new MatrixILGPU(sizeX, sizeY, 0);
+        CheckDisposed( this );
+        MatrixILGPU target = new( accelerator, sizeX, sizeY, 0);
 
         actionDeriveSigmoid_any(
             dataIl.Extent.ToIntIndex(),
             dataIl,
-            target.dataIl );
-        accelerator.Synchronize();
+            target.dataIl,
+            temperature );
 
         target.data = target.dataIl.GetAsArray2D();
 
@@ -102,17 +105,20 @@ will lead to an 'Action' being evoked using the kernel
     public static void DeriveSigmoid_any_Kernel(
             Index2D index,
             ArrayView2D<double, Stride2D.DenseX> source,
-            ArrayView2D<double, Stride2D.DenseX> target
+            ArrayView2D<double, Stride2D.DenseX> target,
+            double temperature
         )
     {
         target[ index.X, index.Y ] =
                     source[ index.X, index.Y ] *
-                    ( 1 - source[ index.X, index.Y ] );
+                    ( 1 - source[ index.X, index.Y ] ) / temperature;
 
     }   // end: DeriveSigmoid_instance_Kernel
 ```
 
 Here you can see the code's beauty. Originally there is a loop used for a position that is not there for the kernel as it is in position as part of the threadgroup running the kernel on the GPU. These positional reductions are the power for the kernels fulfilling matrix calculations for the **'Matrix_ILGPU'**-class.
+
+**Update 27.12.2026 ( package 1.14.3 ):** the examples show today's code: the derivative has the temperature T ( chapter 6 ), and the ILGPU function checks first that the matrix is not disposed and creates its result on the accelerator of its input. A value like T is given to the kernel as one more parameter, like the matrices.
 
 **Update 17.12.2026 ( package 1.5.0 ):** the classes of the calculation, 'Matrix' and 'MatrixILGPU' with their new small twins for single values, are listed in chapter 5, the toolbox.
 
@@ -135,6 +141,8 @@ There is a demo program for the whole project.
 **Update 20.12.2026 ( package 1.8.1 ):** the field is now a list that can also be typed into: 1, 8, 16, 32 and the fastest block size of the network ( 64, 1024 or 4096 ). It starts with **1** ( `Fit` ): the demo data has only 21 patterns, a larger block makes fewer learning steps per epoch, and the demo would show nearly nothing learned ( appendix, "The block size list in the windows" ). The tooltip names the fastest size. Opening a network window does not take the focus any more: its three zoom windows were shown once when created and became the active window for a moment.
 
 **Update 20.12.2026 ( package 1.8.2 ):** the right mouse button on the value chart of the 'FFN_Window' chooses how the network is shown: the curve like before, target to prediction, a slice, a heat map or a 3D surface over two inputs, a matrix of all input pairs, parallel coordinates. In the zoom window sliders set the inputs that are not on an axle. So a network with more than one input can be looked at as a whole ( appendix, "The views of the value chart" ). The other two windows follow later.
+
+**Update 27.12.2026 ( package 1.14.3 ):** the three network windows have a field "temperature T ( 1 = classic )" above "initialize network". It starts with 1; its list offers 1, 0.5, 0.4 and 0.6, the tooltip names the measured best value 0.5 ( chapter 6 ). T is used when "initialize network" creates the network, and it is saved with it; after loading a network the field shows its T. "0,5" and "0.5" are both read, an invalid input keeps the last valid number. The field is locked together with "initialize network".
 
 ### <u>4. FFN_DX</u>
 
@@ -164,6 +172,8 @@ Why DirectX: every graphics card under Windows comes with a Direct3D 12 driver, 
 
 The kernels are in `Tools/MatrixDX.hlsl`. Building the package from its source needs `dxc.exe` of the Windows SDK 10.0.26100 ( else set the property `DxcPath` ), it compiles them to DXIL and puts them into the DLL. Using the package does not need the SDK.
 
+**Update 27.12.2026 ( package 1.14.4 ):** building takes the highest installed Windows SDK that has an `x64\dxc.exe` under `Windows Kits\10\bin`, no fixed SDK version any more; the property `DxcPath` still comes first. The kernels of SDK 10.0.28000 calculate like those of 10.0.26100: the same 420 values of 'MatrixDX' and the same 195 lines of 'FFN_DX' on a NVIDIA RTX 5060 Ti and on WARP, although the DXIL files are not byte-equal.
+
 ```c#
     MatrixDX.deviceChoice = new DeviceChoice_DX( DeviceKind.CPU );    // WARP, optional; default 'Auto'
     using MatrixDX m = new( 3, 2, 1.5 );        // GPU-side is created with the matrix
@@ -180,14 +190,14 @@ All of them are in the folder `Tools` and in the namespace `MatrixFFN.Tools`. Th
 
 | File | Class | What it does |
 |-|-|-|
-| `Matrix.cs` | 'Matrix' 1.4.0 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ) |
-| `MatrixILGPU.cs` | 'MatrixILGPU' 1.6.3 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it |
+| `Matrix.cs` | 'Matrix' 1.5.0 | the matrix calculations of 'FFN' on the CPU: add, subtract, multiply ( Falk-scheme ), transpose, sigmoid and its derivative, `MS_Sum` for the error, conversion from and to arrays, saving and loading. Most functions come in three ways: on the matrix itself, static with a returned new matrix, static into a given target ( best speed ). **Update 26.12.2026 ( 1.5.0 ):** `ToSigmoid` and `DeriveSigmoid` have a temperature T ( `double temperature = 1.0` ) in all three ways ( chapter 6 ) |
+| `MatrixILGPU.cs` | 'MatrixILGPU' 1.7.0 | the twin of 'Matrix' for 'FFN_ILGPU': the same functions as kernels on the accelerator ( chapter 2 ). `data` is the CPU-side, the GPU-side is synchronized with `SynchronizeCPU( )` / `SynchronizeGPU( )`. All instances share one ILGPU context ( with `EnableAlgorithms( )`, needed for CUDA ) and one accelerator per device; `MatrixILGPU.deviceChoice` chooses the default device, `MatrixILGPU.deviceName` shows it. **Update 17.12.2026 ( 1.3.4 ):** `MatrixILGPU.GetAccelerator( choice )` gives the accelerator of any device ( created once per device ), every constructor has a variant with that accelerator as first parameter, a result lies on the accelerator of its inputs. Matrices of different devices can not be calculated together ( `InvalidOperationException` ). **Update 17.12.2026 ( 1.3.5 ):** the functions do not wait for their kernel any more ( no `accelerator.Synchronize( )` after each kernel ), as the class always said: the CPU-side is synchronized by hand with `SynchronizeCPU( )`, which waits for the kernels before it. **Update 26.12.2026 ( 1.7.0 ):** the same temperature, given to the kernels as a value |
 | `DeviceChoice_ILGPU.cs` | 'DeviceChoice_ILGPU' 0.2.0 | the choice of a device: `Auto` ( first GPU that can calculate in `double`, else the CPU ), `GPU` ( with `gpuNumber` among these GPUs, CUDA before OpenCL ) or `CPU`. As default for all ILGPU objects set it before the first one, e.g. `MatrixILGPU.deviceChoice = new DeviceChoice_ILGPU( DeviceKind.CPU );`; for one network give it to the constructor: `new FFN_ILGPU( layers, true, "cpu.network", new DeviceChoice_ILGPU( DeviceKind.CPU ) )` |
 | `Double_ILGPU.cs` | 'Double_ILGPU' 0.2.0 | one `double` with CPU-side `value` and GPU-side. A kernel can give back a result only into memory on the GPU; `MS_Sum` adds up into it with `Atomic.Add`. It can lie on a given accelerator |
 | `Integer_ILGPU.cs` | 'Integer_ILGPU' 0.2.0 | the same for one `int`, e.g. for counters |
 | `String_ILGPU.cs` | 'String_ILGPU' 0.2.0 | a text as UTF-8 bytes on the GPU, the memory grows with a longer text. A base for searching in texts with a kernel; `CharIndex( byteIndex )` gives the character position of a byte position |
-| `MatrixDX.cs` | 'MatrixDX' 0.2.1 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU' |
-| `MatrixDX.hlsl` | 0.1.1 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL |
+| `MatrixDX.cs` | 'MatrixDX' 0.3.0 | the twin of 'Matrix' on DirectX 12 ( chapter 4 ): the same functions in the same three ways, bit for bit like 'Matrix' ( sigmoid: at most 3 units in the last place ). `IDisposable`, synchronized like 'MatrixILGPU'. **Update 26.12.2026 ( 0.3.0 ):** the same temperature |
+| `MatrixDX.hlsl` | 0.2.0 | the 11 kernels of 'MatrixDX' in HLSL, compiled to DXIL while building and put into the DLL; the sigmoid kernels divide by T |
 | `AcceleratorDX.cs` | 'AcceleratorDX' 0.1.1 | the Direct3D 12 device of 'MatrixDX': buffers, one recorded command list, run and wait; `AcceleratorDX.Adapters( )` lists the graphics cards ( with or without `double` ) and WARP |
 | `DeviceChoice_DX.cs` | 'DeviceChoice_DX' 0.1 | the choice of the device for 'MatrixDX': `Auto` ( first graphics card with `double`, else WARP ), `GPU` ( with `gpuNumber` ) or `CPU` ( WARP ) |
 
@@ -224,7 +234,118 @@ The four ILGPU classes are `IDisposable` ( since 1.5.0 ): `Dispose( )` frees the
 
 
 
-### <u>6.Donations</u>
+### <u>6. The temperature of the sigmoid</u>
+
+The sigmoid of MatrixFFN can have a temperature T. T divides the input of a node before the sigmoid calculates:
+
+```
+    s = 1 / ( 1 + e^( -x / T ) )            the output of a node
+    s * ( 1 - s ) / T                       its derivative, used for learning
+```
+
+**T = 1 is the sigmoid as it always was, and it stays the default.** Nothing changes for a program that does not give a T. The value that learned best in the measurements below is **T = 0.5**; it is offered where T is chosen ( the list in the windows ), not as default. A network that is prepared with care may be used as a tool for years, so the time for trying a temperature can be well spent.
+
+```c#
+    FFN net = new( new[ ] { 2, 40, 20, 1 }, true, "net.network", 0.5 );          // T = 0.5
+    using FFN_ILGPU gpu = new( new[ ] { 2, 40, 20, 1 }, true, "gpu.network", null, 0.5 );   // device first, then T
+    double t = net.temperature;                   // saved with the network; old files load with T = 1
+```
+
+#### <u>6.1 What T does to the sigmoid</u>
+
+| x ( input of the node ) | -4 | -2 | -1 | 0 | 1 | 2 | 4 |
+|-|-|-|-|-|-|-|-|
+| T = 0.25 | 0.0000 | 0.0003 | 0.0180 | 0.5 | 0.9820 | 0.9997 | 1.0000 |
+| T = 0.5 | 0.0003 | 0.0180 | 0.1192 | 0.5 | 0.8808 | 0.9820 | 0.9997 |
+| **T = 1 ( default )** | 0.0180 | 0.1192 | 0.2689 | 0.5 | 0.7311 | 0.8808 | 0.9820 |
+| T = 2 | 0.1192 | 0.2689 | 0.3775 | 0.5 | 0.6225 | 0.7311 | 0.8808 |
+
+A smaller T makes the curve steeper: with T = 0.5 a node reaches 0.98 already at x = 2, with T = 1 only at x = 4. A larger T makes it flatter. All curves go through 0.5 at x = 0 and stay between 0 and 1: T does not change the range of the outputs, only how fast a node switches.
+
+#### <u>6.2 What T does to learning</u>
+
+| x | -4 | -2 | -1 | 0 | 1 | 2 | 4 |
+|-|-|-|-|-|-|-|-|
+| T = 0.25 | 0.0000 | 0.0013 | 0.0707 | 1.0 | 0.0707 | 0.0013 | 0.0000 |
+| T = 0.5 | 0.0007 | 0.0353 | 0.2100 | 0.5 | 0.2100 | 0.0353 | 0.0007 |
+| **T = 1 ( default )** | 0.0177 | 0.1050 | 0.1966 | 0.25 | 0.1966 | 0.1050 | 0.0177 |
+| T = 2 | 0.0525 | 0.0983 | 0.1175 | 0.125 | 0.1175 | 0.0983 | 0.0525 |
+
+The error goes back into the weights over the derivative. With T = 1 it is at most 0.25; with T = 0.5 it is twice as high in the middle ( 0.5 ), but falls faster to the sides. A node with a small T learns strongly while its input is near 0 and hardly at all when it is far out in the saturation. With T = 0.25 the peak is 1.0, but very narrow: that is why too small a temperature spoils large networks, many nodes run into the saturation and stop learning.
+
+#### <u>6.3 How it was measured</u>
+
+- 62 learning tasks: chain equations of x¹ to x⁵ ( 31 combinations, the data of the appendix "Chain equations" ), each with two ratings,
+- three network forms: 2-40-20-1, 2-40-40-40-1, 2-80-40-20-1,
+- for every task 16 networks with a random start, together 992 networks per point,
+- T = 0.25 / 0.4 / 0.5 / 0.6 / 0.75 / 1 / 2, everything else the same,
+- the automatic training like in the window, 9000 and 20000 generations,
+- measure: the error at the end, the median over the 992 networks, and how many of them come under 0.27.
+
+Measured from 20.12.2026 to 25.12.2026 on a NVIDIA RTX 5060 Ti with a measuring copy of 'Matrix' that had a temperature field; T = 1 was the package itself. The temperature in the package ( 1.14.3 ) calculates at the same place and is bit for bit like the formula ( appendix, "The temperature of the sigmoid" ).
+
+#### <u>6.4 The error at the end</u>
+
+Median of the error after 9000 generations ( smaller is better ):
+
+| T | 0.25 | 0.4 | 0.5 | 0.6 | 0.75 | **1** | 2 |
+|-|-|-|-|-|-|-|-|
+| 2-40-20-1 | 0.057 | 0.046 | 0.048 | 0.063 | 0.109 | **0.249** | 0.591 |
+| 2-40-40-40-1 | 0.065 | 0.029 | 0.025 | 0.026 | 0.045 | **0.152** | 0.476 |
+| 2-80-40-20-1 | 0.278 | 0.032 | 0.023 | 0.021 | 0.023 | **0.044** | 0.334 |
+
+Between T = 0.4 and 0.6 there is a wide valley for all three networks. The network 2-40-20-1 gets 0.048 at T = 0.5 against 0.249 at T = 1: a fifth of the error. Inside the valley the values differ by about 0.01 at most, so a value around 0.5 fits all three forms. Too cold harms the wide network ( 0.278 at T = 0.25 ), too warm ( T = 2 ) is worse than T = 1 for all three.
+
+Networks under an error of 0.27 ( of 992 ):
+
+| T | 0.25 | 0.5 | **1** | 2 |
+|-|-|-|-|-|
+| 2-40-20-1 | 957 | 983 | **487** | 189 |
+| 2-40-40-40-1 | 918 | 986 | **634** | 367 |
+| 2-80-40-20-1 | 468 | 985 | **934** | 487 |
+
+With T = 1 about every second network 2-40-20-1 gets there, with T = 0.5 nearly all. At T = 0.5 the three forms are equal ( 983, 986, 985 ), the choice of the form matters less. It is not an average of a few tasks: at T = 0.5 the network 2-40-20-1 is better than at T = 1 in all 62 tasks ( 2-40-40-40-1 in 61, 2-80-40-20-1 in 52 ).
+
+#### <u>6.5 Learning longer does not replace the temperature</u>
+
+| network | T = 1, 9000 | T = 1, 20000 | T = 0.5, 9000 | T = 0.5, 20000 |
+|-|-|-|-|-|
+| 2-40-20-1 | 0.249 | 0.147 | 0.048 | 0.036 |
+| 2-40-40-40-1 | 0.152 | 0.106 | 0.025 | 0.018 |
+| 2-80-40-20-1 | 0.044 | 0.029 | 0.023 | 0.018 |
+
+T = 0.5 after 9000 generations is better than T = 1 after 20000 for all three networks. So the temperature does not only make learning faster: without it the network does not get there in twice the time.
+
+#### <u>6.6 Counter-check: is it the learning rate?</u>
+
+T = 0.5 doubles the derivative in the middle, which looks like a doubled learning rate. So the same measurement ran with T = 1 and a learning rate two and four times as large:
+
+| network | T = 1 | T = 1, rate × 2 | T = 1, rate × 4 | T = 0.5 |
+|-|-|-|-|-|
+| 2-40-20-1 | 0.249 | 0.277 | 0.267 | 0.048 |
+| 2-40-40-40-1 | 0.152 | 0.118 | 0.135 | 0.025 |
+| 2-80-40-20-1 | 0.044 | 0.045 | 0.041 | 0.023 |
+
+With a larger learning rate the error stays where it was; about as many tasks get better as worse, that is scatter. The steeper curve brings the gain, not a larger step. Limit: the automatic training adjusts the learning rate itself; a fixed doubled rate without it was not measured.
+
+#### <u>6.7 Limit: many layers</u>
+
+A first measurement used as many hidden layers of 21 nodes as the task has terms. Networks under an error of 0.05 ( of 16 ):
+
+| task ( hidden layers ) | x1 ( 1 ) | x2 ( 2 ) | x1+x2 ( 3 ) | x3 ( 3 ) | x1+x3 ( 4 ) | x4 ( 4 ) | x1+x4 ( 5 ) | x2+x3 ( 5 ) | x5 ( 5 ) | 6 and more |
+|-|-|-|-|-|-|-|-|-|-|-|
+| T = 0.25 | 16 | 16 | 13 | 14 | 10 | 0 | 1 | 0 | 0 | 0 |
+| T = 0.5 | 15 | 16 | 14 | 10 | 9 | 12 | 4 | 6 | 4 | 0 |
+| **T = 1** | 16 | 9 | 3 | 0 | 12 | 6 | 1 | 11 | 4 | 0 |
+| T = 2 | 16 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 |
+
+Up to 5 layers T = 0.5 helps mostly ( together 90 networks learned instead of 62 ). T = 0.25 helps flat networks and fails from 4 layers on, as the narrow derivative of 6.2 says. From 6 layers on no network learned with any temperature: that limit is the depth, not the steepness. ( 20./21.12.2026, one rating, at most 100,000 epochs; "6 and more" are 22 tasks, all 0 of 16. )
+
+#### <u>6.8 What was not measured</u>
+
+Other data than the chain equations, learning by hand in the window ( only the automatic training ), the Intel Arc. The values hold for these networks and tasks; for an own problem try 1 and 0.5 and compare.
+
+### <u>7.Donations</u>
 
 You can if you want donate to me for the **GitHub content**. I always can use it, thank you.
 
@@ -984,6 +1105,24 @@ The times of "train" are from this run. Two earlier runs of the same demo stoppe
 
 Not covered: the way over Excel, the Intel Arc, the automatic training with a block size.
 
+#### The temperature of the sigmoid ( package 1.14.3, 27.12.2026 )
+
+Measured from 26.12.2026 to 27.12.2026 on a NVIDIA RTX 5060 Ti, the ILGPU classes also on the CPU accelerator, the DX classes also on WARP. Every step was compared with a build of the state before.
+
+| Case | Result |
+|-|-|
+| the three matrix classes without T, all six forms of `ToSigmoid` and `DeriveSigmoid`, 420 values against the build before | 0 differences, files hash-equal ( counter-check: GPU against CPU 108 of 210 values different, so the comparison sees differences ) |
+| 'Matrix' with T = 0.5 and 2 | bit for bit like the formula |
+| 'MatrixILGPU' with T = 0.5 and 2 | on the CPU accelerator bit for bit; on the RTX the sigmoid up to 2.2e-16 off ( the card's own `exp`, the same with T = 1 and before ), the derivative bit for bit |
+| 'MatrixDX' with T = 0.5 and 2 | the shader divides correctly rounded ( `ToSigmoid( T )` on x is bit-equal to `ToSigmoid( )` on x / T ); against `Math.Exp` one value 6.8e-21 off ( own `ExpDouble` ), the derivative bit for bit |
+| the three networks without T, all six ways ( `Predict`, `PredictBlock`, `Predict_LocalData`, `Train`, `Train_LocalData`, `TrainBlock` ), 195 lines against the build before | 0 differences on every device, hash-equal; 'FFN_DX' on the RTX and on WARP also bit-equal to each other; counter-check with a network T = 0.5: 195 of 195 lines different |
+| network files | an old file loads with T = 1; a new file is the old one plus 8 bytes ( T ), the front byte-equal; the package before reads a new file and calculates line for line the same; T = 0.5 saved and loaded |
+| invalid T: 0, -0, -1, NaN, ±∞ | refused in the property and the constructor ( `ArgumentOutOfRangeException` ); a file with T = 0 or NaN throws on loading, the loaded network stays as it was |
+| `Predict` and `Train` with T = 1, 0.5, 2 against an own calculation | 'FFN' bit for bit ( 20 resp. 10 steps with weights and bias ), 'FFN_ILGPU' and 'FFN_DX' at most 2.2e-16 off on the GPU, bit for bit on the CPU accelerator |
+| the field in the three windows ( not shown, measured with Measure / Arrange, the buttons called like a click ) | 31 of 31 in each window: no overlap with the text above and the separator below; "0,5", "0.5" read, empty, 0, -1, "abc", NaN, 1e400 keep the last valid number; "initialize network" takes T, "save" and "load" keep it, the field shows the loaded T; locked with "initialize network", also in the automatic training. Counter-check: a copy whose "initialize network" ignores the field fails in 4 cases |
+
+Not covered: the windows clicked with T ( planned for the night ), the Intel Arc.
+
 #### Not covered
 
 - A real GPU. The comparison 'FFN' against 'FFN_ILGPU' is ready as a test, but it was not run on a graphics card with this package. Measured before on a NVIDIA RTX 5060 Ti with a copy that had `EnableAlgorithms( )`: it runs, `Predict` differs from 'FFN' by less than 5e-14 ( not bit-identical ), 200 epochs 3.4 s ( 2-4-1 ) and 5.5 s ( 2-10-8-1 ). **Update 18.12.2026 ( measured with package 1.5.15 ):** on a NVIDIA RTX 5060 Ti ( CUDA ) "Auto" takes the RTX; `Predict` differs from 'FFN' by at most 5.7e-14 ( 2-4-1 ) and 4.3e-14 ( 2-10-8-1 ), the weights by at most 2.4e-15, a counter-check with one pattern more shows a clear difference; 200 epochs 3.0 s ( 2-4-1 ) and 2.8 s ( 2-10-8-1 ), one run each. On an Intel Arc B570 ( OpenCL ) "Auto" takes the Arc ( `gpuNumber` 0 ); the error per pattern differs by at most 9.4e-16, `Predict` by at most 1.2e-13, not growing over 200 epochs; per epoch 11.8 ms ( 2-4-1 ), 12.3 ms ( 2-10-8-1 ), 16.0 ms ( 2-200-200-1 ) against 0.11 / 0.09 / 10.1 ms of 'FFN'. On both graphics cards not bit-identical, but equal to the rounding of `double`.
@@ -999,6 +1138,7 @@ Not covered: the way over Excel, the Intel Arc, the automatic training with a bl
 - The views of the value chart ( package 1.8.2 ) in 'FFN_ILGPU_Window' and 'FFN_DX_Window'; the real right click and turning the 3D surface with the mouse.
 - Why a block costs 'FFN_DX' about 10 to 15 ms also when it is small: not measured step by step. Suspected are the rows of learning rates and bias, which are copied per block over the CPU-side. **Update 19.12.2026 ( package 1.7.4 ):** measured step by step and fixed ( "Learning in blocks faster" ). Still open: why 'FFN_DX' scatters up to 5 times between two runs of the same build.
 - Whether GPU memory stays occupied without `Dispose( )`: on the CPU accelerator the garbage collector freed it ( 200 matrices 500x500, 381 MB GPU-side: afterwards -1 to +8 MB more process memory, with and without `Dispose` alike, two runs ), on a graphics card it was not measured.
+- The temperature ( package 1.14.3 ): the windows were not clicked with a T, the Intel Arc was not measured, and the measurements of chapter 6 use only the chain equations.
 
 #### Test history
 
@@ -1064,3 +1204,4 @@ Not covered: the way over Excel, the Intel Arc, the automatic training with a bl
 | 24.12.2026 | `b9dd26c` | package 1.11.9: `MS_Sum` of the three matrix classes measured on a graphics card, the variants checked against their model by a program ( the commit message lists the files of `5fdbd36` by mistake ) |
 | 24.12.2026 | `34f0022` | package 1.11.10: `AddMatrix_target` removed; the windows of this commit clicked on 25.12.2026 ( "The windows clicked", 0 deviations ) |
 | 25.12.2026 | `342fdbf` | package 1.12.0: README with the clicked windows, no code changed |
+| 27.12.2026 | `…` | package 1.14.3: temperature T of the sigmoid in the three matrix classes, the three networks and the three windows, default 1; README: chapter 6 |
