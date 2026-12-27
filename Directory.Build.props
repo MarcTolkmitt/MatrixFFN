@@ -1,10 +1,18 @@
 <Project>
-  <!-- Directory.Build.props 0.1, Erstellt 24.12.26, Letzter Edit 24.12.26.
+  <!-- Directory.Build.props 0.2.0, Erstellt 24.12.26, Letzter Edit 27.12.26.
        Bauausgabe ( bin, obj ) ausserhalb von OneDrive, auch beim Bauen in Visual Studio.
        Vorgabe 24.12.26: "Builds immer ausserhalb des OneDrives, da er ja sonst ueberlastet wird."
        Ein ArtifactsPath auf der Befehlszeile geht vor. Projekte ohne SDK bleiben unberuehrt. -->
   <PropertyGroup Condition=" '$(UsingMicrosoftNETSdk)' == 'true' ">
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(LOCALAPPDATA)\Build\MatrixFFN-VS</ArtifactsPath>
+  </PropertyGroup>
+
+  <!-- 0.2.0 ( 27.12.26 ): der Installer ( WiX, kein .NET-SDK, daher ohne Artifacts ) baut ebenfalls
+       ausserhalb von OneDrive ( Muster Datenknecht ); SetupAusgabe auf der Befehlszeile legt ihn neben einen Pruefbau. -->
+  <PropertyGroup Condition=" '$(MSBuildProjectExtension)' == '.wixproj' ">
+    <SetupAusgabe Condition=" '$(SetupAusgabe)' == '' ">$(LOCALAPPDATA)\Build\MatrixFFN-VS</SetupAusgabe>
+    <BaseIntermediateOutputPath>$(SetupAusgabe)\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(SetupAusgabe)\bin\$(MSBuildProjectName)\</BaseOutputPath>
   </PropertyGroup>
 </Project>

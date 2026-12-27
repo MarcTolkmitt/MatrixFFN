@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MatrixFFN as MSI ( WiX 7 ): the demo program MatrixFFN with all files of its release output to C:\Program Files\MatrixFFN,
+  for all users, with an entry 'MatrixFFN' in the start menu ( advertised shortcut on the exe, so the key path is the file ).
+   - version from the FileVersion of MatrixFFN.exe ( = package number of the csproj ), kept nowhere else
+   - needs the runtimes .NET 11 and Windows Desktop 11 on the computer ( not delivered )
+   - Willkommen.rtf: what is installed, below the unchanged Apache license
+  Version:        1.0.0
+  Erstellt:       27.12.26.
+  Letzter Edit :  27.12.26.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="MatrixFFN"
+           Manufacturer="Marc Tolkmitt"
+           Version="!(bind.FileVersion.MatrixFFNExe)"
+           UpgradeCode="0C32AE19-9E52-4BF0-BDFE-D6E29BE52986"
+           Scope="perMachine">
+
+    <SummaryInformation Description="MatrixFFN: feed forward network with matrix classes for CPU, ILGPU and DirectX 12" Keywords="MatrixFFN, FFN, matrix, ILGPU, DirectX, Installer" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of MatrixFFN is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="Willkommen.rtf" />
+
+    <Icon Id="MatrixFFN.exe" SourceFile="$(var.MatrixFFN.TargetDir)MatrixFFN.exe" />
+    <Property Id="ARPPRODUCTICON" Value="MatrixFFN.exe" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/MarcTolkmitt/MatrixFFN" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="MatrixFFN" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="Dateien" Directory="INSTALLFOLDER">
+      <Component>
+        <File Id="MatrixFFNExe" Source="$(var.MatrixFFN.TargetDir)MatrixFFN.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuMatrixFFN" Directory="ProgramMenuFolder" Name="MatrixFFN"
+                    Description="feed forward network demo ( FFN, FFN_ILGPU, FFN_DX )"
+                    WorkingDirectory="INSTALLFOLDER" Icon="MatrixFFN.exe" Advertise="yes" />
+        </File>
+      </Component>
+      <Files Include="$(var.MatrixFFN.TargetDir)**">
+        <Exclude Files="$(var.MatrixFFN.TargetDir)MatrixFFN.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <Feature Id="Haupt">
+      <ComponentGroupRef Id="Dateien" />
+    </Feature>
+
+  </Package>
+
+</Wix>

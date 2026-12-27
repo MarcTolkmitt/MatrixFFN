@@ -1,0 +1,26 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+
+  <!--
+    Installer of the MatrixFFN demo program, target C:\Program Files\MatrixFFN, start menu entry 'MatrixFFN'.
+    Vorgabe 26.12.26: "Alle Projekte mit WPF sollten auch als .msi erstellt werden und auf GitHub direkt zum Downloaden sein."
+    EULA of WiX 7 accepted by the user on 03.12.26 ( Datenknecht-Shell: "Ja, annehmen, bauen" ).
+    Content: MatrixFFN with all files of its release output; the version is the package number ( FileVersion of MatrixFFN.exe ).
+    Version 1.0.0
+    Erstellt: 27.12.26.
+  -->
+  <PropertyGroup>
+    <OutputName>MatrixFFN</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>en-US</Cultures>
+    <AcceptEula>wix7</AcceptEula>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="7.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\MatrixFFN.csproj" />
+  </ItemGroup>
+
+</Project>

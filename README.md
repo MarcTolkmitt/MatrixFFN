@@ -144,6 +144,8 @@ There is a demo program for the whole project.
 
 **Update 27.12.2026 ( package 1.14.3 ):** the three network windows have a field "temperature T ( 1 = classic )" above "initialize network". It starts with 1; its list offers 1, 0.5, 0.4 and 0.6, the tooltip names the measured best value 0.5 ( chapter 6 ). T is used when "initialize network" creates the network, and it is saved with it; after loading a network the field shows its T. "0,5" and "0.5" are both read, an invalid input keeps the last valid number. The field is locked together with "initialize network".
 
+**Update 27.12.2026 ( package 1.14.5 ):** the demo program can be installed without building it: **[MatrixFFN-1.14.5.msi](https://github.com/MarcTolkmitt/MatrixFFN/raw/master/Installer/MatrixFFN-1.14.5.msi)** ( folder `Installer` of the repository ). It installs `MatrixFFN.exe` with its DLLs to `C:\Program Files\MatrixFFN` for all users and adds "MatrixFFN" to the start menu; a newer MSI replaces an older one. It needs the runtimes .NET 11 and Windows Desktop 11, they are not included. The MSI is signed with the author's own certificate, not with one of a public authority, so Windows names the publisher as unknown. The library for your own programs stays the NuGet package.
+
 ### <u>4. FFN_DX</u>
 
 **Update 18.12.2026 ( package 1.6.2 ):** the first step is done: **'MatrixDX'**, the twin of 'Matrix' on DirectX 12 ( compute shaders of Direct3D 12 ). 'FFN_DX' itself is not written yet.
@@ -1204,4 +1206,5 @@ Not covered: the windows clicked with T ( planned for the night ), the Intel Arc
 | 24.12.2026 | `b9dd26c` | package 1.11.9: `MS_Sum` of the three matrix classes measured on a graphics card, the variants checked against their model by a program ( the commit message lists the files of `5fdbd36` by mistake ) |
 | 24.12.2026 | `34f0022` | package 1.11.10: `AddMatrix_target` removed; the windows of this commit clicked on 25.12.2026 ( "The windows clicked", 0 deviations ) |
 | 25.12.2026 | `342fdbf` | package 1.12.0: README with the clicked windows, no code changed |
-| 27.12.2026 | `…` | package 1.14.3: temperature T of the sigmoid in the three matrix classes, the three networks and the three windows, default 1; README: chapter 6 |
+| 27.12.2026 | `cb81de4` | package 1.14.3: temperature T of the sigmoid in the three matrix classes, the three networks and the three windows, default 1 |
+| 27.12.2026 | `fe0dcc9` | package 1.14.4: `dxc.exe` of the highest installed Windows SDK; README: chapter 6 |

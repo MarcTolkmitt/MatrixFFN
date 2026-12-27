@@ -1,4 +1,4 @@
-﻿<!-- MatrixFFN.csproj 1.11.4 -->
+﻿<!-- MatrixFFN.csproj 1.11.5 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -15,7 +15,7 @@ The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( Di
     <AutoGenerateBindingRedirects>True</AutoGenerateBindingRedirects>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <SignAssembly>True</SignAssembly>
-    <Version>1.14.4</Version>
+    <Version>1.14.5</Version>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <Authors>Marc Tolkmitt</Authors>
     <Copyright>Copyright 2024-2026 Marc Tolkmitt</Copyright>
@@ -27,6 +27,8 @@ The matrix classes 'Matrix' ( CPU ), 'MatrixILGPU' ( ILGPU ) and 'MatrixDX' ( Di
     <PackageTags>matrix;ffn;network;ILGPU;math;linear-algebra;matrix-math;gpu;directx;direct3d12</PackageTags>
     <RepositoryUrl>https://github.com/MarcTolkmitt/MatrixFFN</RepositoryUrl>
     <OutputType>WinExe</OutputType>
+    <!-- 27.12.26: the installer project and the built MSI are not part of the program or the package -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Setup\**;Installer\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
